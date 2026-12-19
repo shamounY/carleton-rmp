@@ -1,34 +1,76 @@
 {
-    "manifest_version": 3,
-    "name": "Carleton RMP",
-    "description": "Display RateMyProf ratings direclty on Carleton Central",
-    "version": "1.0.1",
-    "permissions": [
-      "storage", 
-      "tabs"
-    ],
-    "background": {
-       "service_worker": "src/background/background.ts",
-       "type": "module"
+  "manifest_version": 3,
+  "name": "Carleton Central+",
+  "description": "RateMyProfessors ratings, schedule planner, calendar export and search filters for Carleton Central",
+  "version": "2.0.0",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "src/background/background.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://central.carleton.ca/prod/bwysched.p_course_search*"
+      ],
+      "js": [
+        "src/content/search/index.ts"
+      ]
     },
-    "content_scripts": [
-      {
-        "matches": ["https://central.carleton.ca/prod/bwysched.p_course_search"],
-        "js": ["src/content/content.ts"]
-      }
-    ],
-    "icons": {
+    {
+      "matches": [
+        "https://central.carleton.ca/prod/bwysched.p_list_sections_chk*",
+        "https://central.carleton.ca/prod/bwysched.p_time_table_update*"
+      ],
+      "js": [
+        "src/content/worksheet/index.ts"
+      ]
+    },
+    {
+      "matches": [
+        "https://central.carleton.ca/prod/bwskfshd.P_CrseSchd*",
+        "https://central.carleton.ca/prod/bwskfshd.p_proc_crse_schd*"
+      ],
+      "js": [
+        "src/content/schedule/index.ts"
+      ]
+    },
+    {
+      "matches": [
+        "https://central.carleton.ca/prod/pkg_exam_class_list.*"
+      ],
+      "js": [
+        "src/content/exams/index.ts"
+      ]
+    },
+    {
+      "matches": [
+        "https://central.carleton.ca/prod/*"
+      ],
+      "js": [
+        "src/content/relay.ts"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
       "16": "assets/icons/icon16.png",
       "48": "assets/icons/icon48.png",
       "128": "assets/icons/icon128.png"
     },
-    "action": { 
-      "default_icon": {
-        "16": "assets/icons/icon16.png",
-        "48": "assets/icons/icon48.png",
-        "128": "assets/icons/icon128.png"
-      },
-      "default_popup": "index.html" 
-    },
-    "host_permissions": ["https://www.ratemyprofessors.com/*"]
-  }
+    "default_popup": "index.html"
+  },
+  "host_permissions": [
+    "https://www.ratemyprofessors.com/*",
+    "https://central.carleton.ca/*"
+  ]
+}

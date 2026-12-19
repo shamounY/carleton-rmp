@@ -1,4 +1,9 @@
 import { getTeacherID, getTeacher, ITeacherPage } from './queries';
+import { RELAY_TARGET, RelayEnvelope, RelayRequest, RelayResponse } from '../shared/relay';
+import { CentralGate, GateMessage, handleGateMessage } from './centralGate';
+
+/** One gate for every Carleton Central request the extension makes (see centralGate.ts). */
+const gate = new CentralGate();
 
 /**
  * Cache expiration time in milliseconds (7 Days)
@@ -123,4 +128,88 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         });
         return true;
     }
+});
+
+/**
+ * Opens the schedule planner in a new tab (or focuses it if it is already open).
+ */
+const openPlanner = async () => {
+    const url = chrome.runtime.getURL('planner.html');
+    const existing = await chrome.tabs.query({ url });
+    if (existing[0]?.id !== undefined) {
+        await chrome.tabs.update(existing[0].id, { active: true });
+        if (existing[0].windowId !== undefined) await chrome.windows.update(existing[0].windowId, { focused: true });
+        return;
+    }
+    await chrome.tabs.create({ url });
+};
+
+/**
+ * Relays a planner request to a Carleton Central tab, whose content script performs the same-origin request.
+ * Responds with `no-central-tab` when the user has no Central tab open.
+ */
+const relayToCentral = async (request: RelayRequest): Promise<RelayResponse> => {
+    const tabs = (await chrome.tabs.query({ url: 'https://central.carleton.ca/prod/*' }))
+        .filter((t) => t.id !== undefined && t.status !== 'unloaded' && !t.discarded)
+        // Prefer the tab the user looked at most recently.
+        .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+    if (!tabs.length) {
+        return { ok: false, error: 'Open Carleton Central in a tab and log in first.', code: 'no-central-tab' };
+    }
+    const envelope: RelayEnvelope = { target: RELAY_TARGET, request };
+    let lastError = '';
+    for (const tab of tabs) {
+        const tabId = tab.id!;
+        let res: RelayResponse | undefined;
+        try {
+            res = await chrome.tabs.sendMessage(tabId, envelope);
+        } catch (e) {
+            // Tabs opened before the extension was installed or reloaded have no relay script; inject it and retry.
+            lastError = e instanceof Error ? e.message : String(e);
+            if (!(await injectRelay(tabId))) continue;
+            try {
+                res = await chrome.tabs.sendMessage(tabId, envelope);
+            } catch (e2) {
+                lastError = e2 instanceof Error ? e2.message : String(e2);
+                continue;
+            }
+        }
+        if (!res) continue;
+        if (res.ok && request.op === 'addToWorksheet') {
+            await chrome.tabs.update(tabId, { active: true });
+            if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
+        }
+        return res;
+    }
+    return { ok: false, error: `Could not reach a Carleton Central tab (${lastError || 'no answer'}). Reload the Carleton Central tab and try again.`, code: 'failed' };
+};
+
+/** Injects the relay content script (as built by crxjs, read from the manifest) into a tab. */
+const injectRelay = async (tabId: number): Promise<boolean> => {
+    const files = (chrome.runtime.getManifest().content_scripts ?? [])
+        .find((cs) => cs.matches?.includes('https://central.carleton.ca/prod/*'))?.js;
+    if (!files?.length) return false;
+    try {
+        await chrome.scripting.executeScript({ target: { tabId }, files });
+        // Give the loader a moment to import the module and register its listener.
+        await new Promise((r) => setTimeout(r, 300));
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+    if (request.action === 'centralGate') {
+        return handleGateMessage(gate, request as GateMessage, sendResponse);
+    }
+    if (request.action === 'openPlanner') {
+        openPlanner().then(() => sendResponse({ ok: true }));
+        return true;
+    }
+    if (request.action === 'relay') {
+        relayToCentral(request.request).then(sendResponse);
+        return true;
+    }
+    return false;
 });

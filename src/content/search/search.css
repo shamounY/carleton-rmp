@@ -1,0 +1,11 @@
+.ccp-conflict-row td:first-child { box-shadow: inset 4px 0 0 #d93025; }
+.ccp-conflict-note { color: #d93025; font-weight: 600; font-size: 12px; margin-top: 2px; }
+.ccp-btn { font: inherit; font-size: 11px; padding: 1px 6px; margin: 2px 0; border: 1px solid #8a94a0; border-radius: 4px;
+    background: #f5f7fa; color: #1f2933; cursor: pointer; }
+.ccp-btn:hover { background: #e4e9ee; }
+.ccp-btn[disabled] { opacity: .6; cursor: default; }
+.ccp-details-cell { padding: 6px 10px; background: #f8fafc; color: #1f2933; font-size: 12px; line-height: 1.4; border-left: 3px solid #2f6fed; }
+.ccp-details-cell b { font-weight: 700; }
+.ccp-map-link { color: inherit; text-decoration: underline dotted; }
+.ccp-walk { color: #b45309; font-weight: 600; }
+.ccp-dark .ccp-details-cell { background: #1d232a; color: #e6ebf0; }

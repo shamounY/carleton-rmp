@@ -1,10 +1,10 @@
-<h2 align="center">Carleton RMP</h2>
+<h2 align="center">Carleton Central+</h2>
 
 <p align="center">
   <img src="assets/icons/icon128.png" alt="Carleton RMP Logo" width="128" height="128">
 </p>
 
-A Chrome extension that integrates Rate My Professors data directly into Carleton Central's course registration page. This extension provides quick access to professor ratings and reviews while browsing courses.
+A Chrome extension for Carleton Central: Rate My Professors ratings, conflict flags, filters, inline course details, a schedule planner, and calendar (.ics) export. It never registers or drops courses.
 
 ## Screenshots
 
@@ -29,6 +29,11 @@ A Chrome extension that integrates Rate My Professors data directly into Carleto
 
 ## Features
 
+- **Schedule planner** (popup, "Open Schedule Planner"): add courses, generate conflict-free timetables with linked tutorials/labs, rank by professor rating, days off, time window, gaps and walking distance, lock/exclude sections, copy CRNs, export `.ics`, or open the worksheet with the CRNs ticked (you still Save As yourself)
+- **Calendar export**: "Export to calendar (.ics)" on the Student Timetable / Detail Schedule pages, with breaks, holidays and Monday-schedule days handled (Fall 2026 and Winter 2027)
+- **Search results**: conflict flags against your schedule, filter/sort bar, inline course details, "+ Planner" buttons, building map links
+- **Term view**: colour-coded weekly grid of your registered classes with rooms and walking warnings
+- Per-feature on/off toggles in the popup
 - Displays professor ratings and reviews from Rate My Professors
 - Caches professor data for improved performance (7-day cache)
 - Seamless integration with Carleton's course registration system
@@ -44,6 +49,9 @@ A Chrome extension that integrates Rate My Professors data directly into Carleto
 Download from Chrome Store: https://chromewebstore.google.com/detail/carleton-rmp/pbefhmhjgccbpifkphfhlbheeeifkplh
 
 ### For Developers
+
+Run `npm test` for the parser/solver/ICS tests (fixtures live in `tests/fixtures`).
+
 
 1. Clone this repository:
 ```bash

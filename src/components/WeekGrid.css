@@ -1,0 +1,28 @@
+.wg { --wg-bg: #ffffff; --wg-fg: #1f2933; --wg-line: #d5dbe1; --wg-head: #f1f4f7; --wg-muted: #5f6c7b;
+    font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--wg-fg); background: var(--wg-bg);
+    border: 1px solid var(--wg-line); border-radius: 8px; overflow: hidden; }
+.wg.dark { --wg-bg: #1d232a; --wg-fg: #e6ebf0; --wg-line: #36404b; --wg-head: #262e37; --wg-muted: #9aa7b5; }
+.wg-head, .wg-body { display: grid; grid-template-columns: 52px repeat(var(--wg-days), 1fr); }
+.wg-head { background: var(--wg-head); border-bottom: 1px solid var(--wg-line); font-weight: 600; }
+.wg-head > div { padding: 6px 8px; border-left: 1px solid var(--wg-line); }
+.wg-head > div:first-child { border-left: 0; }
+.wg-times { position: relative; }
+.wg-time { position: absolute; left: 0; right: 6px; text-align: right; font-size: 11px; color: var(--wg-muted); transform: translateY(-7px); }
+.wg-col { position: relative; border-left: 1px solid var(--wg-line);
+    background-image: linear-gradient(to bottom, var(--wg-line) 1px, transparent 1px); background-size: 100% var(--wg-hour);
+    background-position: 0 var(--wg-pad, 0); }
+.wg-ev { position: absolute; left: 4px; right: 4px; box-sizing: border-box; overflow: hidden; padding: 5px 8px; border-radius: 6px;
+    display: flex; flex-direction: column; gap: 2px;
+    color: #fff; border: 0; text-align: left; font: inherit; font-size: 12px; line-height: 1.3; cursor: default;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.wg-ev[role="button"] { cursor: pointer; }
+.wg-ev.locked { box-shadow: inset 3px 0 0 rgba(255,255,255,.85), 0 1px 2px rgba(0,0,0,.25); }
+.wg-ev .t { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700; font-size: 12.5px; }
+.wg-ev .t > span:first-child, .wg-ev .s { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wg-ev .lock { flex: none; font-size: 10px; opacity: .85; }
+.wg-ev .s { opacity: .92; font-size: 11px; }
+.wg-ev .s .badge { display: inline-block; min-width: 22px; padding: 0 4px; margin-right: 4px; border-radius: 3px; text-align: center;
+    font-weight: 700; font-size: 10.5px; line-height: 15px; color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+.wg-ev .w { background: #ffb02e; color: #3b2a00; border-radius: 3px; padding: 0 3px; font-weight: 600; font-size: 10px; }
+.wg-ev a { color: inherit; text-decoration: underline; }
+.wg-empty { padding: 24px; color: var(--wg-muted); text-align: center; }

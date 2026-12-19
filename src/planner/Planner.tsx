@@ -1,0 +1,423 @@
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { CourseList } from './CourseList';
+import { Preferences } from './Preferences';
+import { ResultsBrowser } from './ResultsBrowser';
+import {
+    DEFAULT_PREFERENCES, Preferences as Prefs, Ratings, Schedule, bestSchedules, bundlesForCourses, explainCourse, isTopicsCourse, topicsOf,
+} from '../shared/solver';
+import { EMPTY_PLANNER, PlannerState, getPlanner, getRegisteredSchedule, getValue, setPlanner, setRegisteredSchedule, setValue } from '../shared/storage';
+import { Course, Section, TERMS, courseKey, plannerKey } from '../shared/types';
+import { addCourseTo, addRegistered, applyRegisteredTopics, busyFromRegistered, createEchoFilter, mergeFetched } from './plannerState';
+import { RelayResponse, loadDetailSchedule, loadSections, sendRelay } from '../shared/relay';
+import { getAcademicTerm } from '../shared/academicDates';
+import { downloadText, sectionsToIcs } from '../shared/ics';
+
+const CENTRAL_URL = 'https://central.carleton.ca/prod/twbkwbis.P_GenMenu?name=bmenu.P_MainMnu';
+
+type Progress = { label: string; done: number; total: number } | null;
+
+type Notice = { kind: 'warn' | 'info'; text: string; openCentral?: boolean } | null;
+
+/** Resolves the dark-mode preference shared with the popup (themePreference). */
+const useDark = () => {
+    const [dark, setDark] = useState(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    useEffect(() => {
+        getValue<string | null>('themePreference', null).then((t) => { if (t) setDark(t === 'dark'); });
+    }, []);
+    useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
+    return dark;
+};
+
+const fetchRating = (prof: string): Promise<number | null> =>
+    new Promise((resolve) => {
+        try {
+            chrome.runtime.sendMessage({ action: 'fetchRating', prof }, (res) => {
+                const v = res && Number(res.avgRating);
+                resolve(chrome.runtime.lastError || !Number.isFinite(v) ? null : (v as number));
+            });
+        } catch {
+            resolve(null);
+        }
+    });
+
+export function Planner() {
+    const dark = useDark();
+    const [term, setTerm] = useState(TERMS[0].code);
+    const [planner, setPlannerState] = useState<PlannerState>(EMPTY_PLANNER);
+    const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFERENCES);
+    const [avoidMine, setAvoidMine] = useState(false);
+    const [ratings, setRatings] = useState<Ratings>({});
+    const [progress, setProgress] = useState<Progress>(null);
+    const busy = progress !== null;
+    const [notice, setNotice] = useState<Notice>(null);
+    const [index, setIndex] = useState(0);
+    const [mine, setMine] = useState<Section[]>([]);
+    const loaded = useRef(false);
+    const plannerRef = useRef<PlannerState>(EMPTY_PLANNER);
+    const echoes = useRef(createEchoFilter());
+    const termRef = useRef(term);
+    termRef.current = term;
+
+    // Load persisted state when the term changes.
+    useEffect(() => {
+        loaded.current = false;
+        let stale = false;
+        Promise.all([getPlanner(term), getValue<Prefs>('planner:prefs', DEFAULT_PREFERENCES), getRegisteredSchedule(term), getValue<boolean>('planner:avoidMine', false)]).then(([p, pr, m, a]) => {
+            if (stale) return;
+            plannerRef.current = p;
+            setPlannerState(p);
+            setPrefs({ ...DEFAULT_PREFERENCES, ...pr });
+            setMine(m);
+            setAvoidMine(a);
+            loaded.current = true;
+            setIndex(0);
+        });
+        return () => { stale = true; };
+    }, [term]);
+
+    // Pick up changes made elsewhere (e.g. "+ Planner" on the search page) instead of overwriting them later.
+    useEffect(() => {
+        if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return;
+        const key = `planner:${term}`;
+        const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+            if (area !== 'local' || !changes[key]) return;
+            const next = { ...EMPTY_PLANNER, ...(changes[key].newValue as Partial<PlannerState>) };
+            if (echoes.current.isEcho(JSON.stringify(next))) return;
+            if (JSON.stringify({ ...EMPTY_PLANNER, ...plannerRef.current }) === JSON.stringify(next)) return;
+            plannerRef.current = next;
+            setPlannerState(next);
+        };
+        chrome.storage.onChanged.addListener(onChange);
+        return () => chrome.storage.onChanged.removeListener(onChange);
+    }, [term]);
+
+    const update = useCallback((change: PlannerState | ((prev: PlannerState) => PlannerState)) => {
+        const next = typeof change === 'function' ? change(plannerRef.current) : change;
+        plannerRef.current = next;
+        setPlannerState(next);
+        if (loaded.current) {
+            echoes.current.record(JSON.stringify({ ...EMPTY_PLANNER, ...next }));
+            setPlanner(termRef.current, next);
+        }
+    }, []);
+
+    /** Applies a change to the latest state, or, if the user has switched term since `startTerm`, to that term's storage. */
+    const applyTo = async (startTerm: string, updater: (prev: PlannerState) => PlannerState) => {
+        if (termRef.current === startTerm) {
+            update(updater);
+            return;
+        }
+        await setPlanner(startTerm, updater(await getPlanner(startTerm)));
+    };
+
+    const updatePrefs = (p: Prefs) => { setPrefs(p); setValue('planner:prefs', p); };
+    const updateAvoid = (v: boolean) => { setAvoidMine(v); setValue('planner:avoidMine', v); };
+
+    const showError = (res: RelayResponse<unknown>) => {
+        if (res.ok) return;
+        setNotice({
+            kind: 'warn',
+            text: res.code === 'no-central-tab' || res.code === 'not-logged-in'
+                ? 'Open Carleton Central in a tab and log in, then try again. This extension never logs in for you.'
+                : res.error,
+            openCentral: res.code === 'no-central-tab' || res.code === 'not-logged-in',
+        });
+    };
+
+    /** Fetches sections for several courses one after another, reporting progress. Returns only what it fetched. */
+    const fetchMany = async (forTerm: string, entries: Course[]): Promise<Record<string, Section[]>> => {
+        // Topic entries of the same course share one section list, so fetch each course code once.
+        const courses = entries.filter((c, i) => entries.findIndex((o) => courseKey(o) === courseKey(c)) === i);
+        const fetched: Record<string, Section[]> = {};
+        for (let i = 0; i < courses.length; i++) {
+            setProgress({ label: `Loading ${courseKey(courses[i])} from Carleton Central`, done: i, total: courses.length });
+            const res = await loadSections(forTerm, courses[i]);
+            if (!res.ok) {
+                showError(res);
+                // Logged out: stop here rather than hitting Central again for every remaining course.
+                if (res.code === 'not-logged-in' || res.code === 'no-central-tab' || res.code === 'blocked') break;
+                continue;
+            }
+            if (res.data.length === 0) {
+                setNotice({ kind: 'warn', text: `No sections found for ${courseKey(courses[i])} in this term.` });
+            }
+            fetched[courseKey(courses[i])] = res.data;
+        }
+        return fetched;
+    };
+
+    const addCourse = async (course: Course) => {
+        if (plannerRef.current.courses.some((c) => plannerKey(c) === plannerKey(course))) return;
+        const startTerm = term;
+        setNotice(null);
+        await applyTo(startTerm, (prev) => addCourseTo(prev, course));
+        try {
+            const fetched = await fetchMany(startTerm, [course]);
+            await applyTo(startTerm, (prev) => mergeFetched(prev, fetched));
+        } finally {
+            setProgress(null);
+        }
+    };
+
+    const removeCourse = (course: Course) => update((prev) => {
+        const courses = prev.courses.filter((c) => plannerKey(c) !== plannerKey(course));
+        const sections = { ...prev.sections };
+        // Keep the shared section list while another topic of the same course is still planned.
+        if (!courses.some((c) => courseKey(c) === courseKey(course))) delete sections[courseKey(course)];
+        return { ...prev, courses, sections };
+    });
+
+    /** Replaces a topics-course entry with one entry per chosen topic (e.g. COMP 4900 - Graph Analytics). */
+    const chooseTopics = (course: Course, topics: string[]) => {
+        if (!topics.length) return;
+        update((prev) => {
+            const at = prev.courses.findIndex((c) => plannerKey(c) === plannerKey(course));
+            if (at < 0) return prev;
+            const picked = topics
+                .map((topic) => ({ subject: course.subject, number: course.number, topic }))
+                .filter((c) => !prev.courses.some((o) => plannerKey(o) === plannerKey(c)));
+            const courses = [...prev.courses];
+            courses.splice(at, 1, ...picked);
+            return { ...prev, courses };
+        });
+    };
+
+    const refreshAll = async () => {
+        const startTerm = term;
+        setNotice(null);
+        try {
+            const fetched = await fetchMany(startTerm, plannerRef.current.courses);
+            await applyTo(startTerm, (prev) => mergeFetched(prev, fetched));
+        } finally {
+            setProgress(null);
+        }
+    };
+
+    const importMine = async () => {
+        const startTerm = term;
+        setNotice(null);
+        setProgress({ label: 'Reading your registered classes', done: 0, total: 1 });
+        try {
+            const res = await loadDetailSchedule(startTerm);
+            if (!res.ok) {
+                showError(res);
+                return;
+            }
+            const registered = res.data;
+            await setRegisteredSchedule(startTerm, registered);
+            if (termRef.current === startTerm) setMine(registered);
+            // Add each registered course to the list (with all its sections) and lock the sections already held,
+            // so schedules are built around the current registration.
+            const before = termRef.current === startTerm ? plannerRef.current : await getPlanner(startTerm);
+            const withReg = addRegistered(before, registered);
+            const added = withReg.courses.filter((c) => !before.courses.some((o) => courseKey(o) === courseKey(c))).map(courseKey);
+            await applyTo(startTerm, (prev) => addRegistered(prev, registered));
+            const latest = termRef.current === startTerm ? plannerRef.current : await getPlanner(startTerm);
+            const fetched = await fetchMany(startTerm, latest.courses.filter((c) => !latest.sections[courseKey(c)]));
+            await applyTo(startTerm, (prev) => applyRegisteredTopics(mergeFetched(prev, fetched), registered));
+            setNotice({
+                kind: 'info',
+                text: registered.length
+                    ? `Imported ${registered.length} registered section(s)${added.length ? `; added ${Array.from(new Set(added)).join(', ')}` : ''}. Their sections are locked; unlock one to look for alternatives.`
+                    : 'No registered classes found for this term.',
+            });
+        } finally {
+            setProgress(null);
+        }
+    };
+
+    const lockedSet = useMemo(() => new Set(planner.locked), [planner.locked]);
+    const excludedSet = useMemo(() => new Set(planner.excluded), [planner.excluded]);
+    const toggle = (list: string[], crn: string) => (list.includes(crn) ? list.filter((c) => c !== crn) : [...list, crn]);
+
+    const bundles = useMemo(
+        () => bundlesForCourses(planner.courses, planner.sections, { openOnly: planner.openOnly, excluded: excludedSet, locked: lockedSet }),
+        [planner.courses, planner.sections, planner.openOnly, excludedSet, lockedSet],
+    );
+    const counts = useMemo(() => Object.fromEntries(planner.courses.map((c, i) => [plannerKey(c), bundles[i].length])), [planner.courses, bundles]);
+    const reasons = useMemo(
+        () => Object.fromEntries(planner.courses.map((c) => [
+            plannerKey(c),
+            explainCourse(c, planner.sections, { openOnly: planner.openOnly, excluded: excludedSet, locked: lockedSet }),
+        ])),
+        [planner.courses, planner.sections, planner.openOnly, excludedSet, lockedSet],
+    );
+    const blocking = planner.courses.map(plannerKey).filter((k) => reasons[k]);
+    /** Topics offered for entries that still need one picked (topics already planned are left out). */
+    const topicChoices = useMemo(() => Object.fromEntries(planner.courses
+        .filter((c) => !c.topic && isTopicsCourse(planner.sections[courseKey(c)]))
+        .map((c) => [plannerKey(c), topicsOf(planner.sections[courseKey(c)])
+            .filter((t) => !planner.courses.some((o) => courseKey(o) === courseKey(c) && o.topic === t))])),
+    [planner.courses, planner.sections]);
+
+    // Courses saved without sections (e.g. Central was not open when they were added) are fetched once on load.
+    const retried = useRef<string>('');
+    useEffect(() => {
+        const missing = planner.courses.filter((c) => !planner.sections[courseKey(c)]);
+        if (!loaded.current || busy || !missing.length || retried.current === term) return;
+        retried.current = term;
+        const startTerm = term;
+        (async () => {
+            try {
+                const fetched = await fetchMany(startTerm, missing);
+                await applyTo(startTerm, (prev) => mergeFetched(prev, fetched));
+            } finally {
+                setProgress(null);
+            }
+        })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [planner, term, busy]);
+
+    // Fetch RMP ratings for instructors of candidate primary sections.
+    useEffect(() => {
+        const names = new Set<string>();
+        bundles.forEach((list) => list.forEach((b) => b.primary.instructor && names.add(b.primary.instructor)));
+        const todo = Array.from(names).filter((n) => !(n in ratings));
+        if (!todo.length) return;
+        let cancelled = false;
+        (async () => {
+            let batch: Ratings = {};
+            let count = 0;
+            const flush = () => {
+                if (!count) return;
+                const out = batch;
+                batch = {};
+                count = 0;
+                setRatings((prev) => ({ ...prev, ...out }));
+            };
+            for (const n of todo) {
+                const r = await fetchRating(n);
+                batch[n] = r;
+                count++;
+                if (cancelled) { flush(); return; }
+                if (count >= 5) flush();
+            }
+            flush();
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bundles]);
+
+    const busyMeetings = useMemo(() => (avoidMine ? busyFromRegistered(mine, planner.courses) : []), [avoidMine, mine, planner.courses]);
+    const deferredPrefs = useDeferredValue(prefs);
+    const deferredRatings = useDeferredValue(ratings);
+    const search = useMemo(
+        () => (planner.courses.length
+            ? bestSchedules(bundles, deferredPrefs, deferredRatings, { unavailable: planner.unavailable as never, busy: busyMeetings, keep: 100 })
+            : { results: [], examined: 0, exhausted: true }),
+        [bundles, deferredPrefs, deferredRatings, planner.unavailable, planner.courses.length, busyMeetings],
+    );
+    const { results, examined, exhausted } = search;
+    useEffect(() => { setIndex(0); }, [results.length, planner.courses.length]);
+
+    const current = results[index];
+    const crnsOf = (s: Schedule) => s.flatMap((b) => b.sections.map((x) => x.crn));
+
+    const copyCrns = async () => {
+        if (!current) return;
+        await navigator.clipboard.writeText(crnsOf(current.schedule).join(', '));
+        setNotice({ kind: 'info', text: 'CRNs copied.' });
+    };
+    const exportIcs = () => {
+        if (!current) return;
+        const academic = getAcademicTerm(term);
+        const res = sectionsToIcs(current.schedule.flatMap((b) => b.sections), { term, academic, calendarName: `Plan ${academic?.name ?? term}` });
+        downloadText(`carleton-plan-${term}.ics`, res.ics);
+        setNotice({ kind: 'info', text: `Exported ${res.eventCount} event(s).${res.noAcademicDates ? ' No academic calendar for this term, so breaks were not excluded.' : ''}` });
+    };
+    const sendToWorksheet = async () => {
+        if (!current) return;
+        const crns = crnsOf(current.schedule);
+        if (!window.confirm(`Open the Carleton Central worksheet with these ${crns.length} CRNs ticked?\n\n${crns.join(', ')}\n\nNothing is registered. You still choose Save As on the worksheet yourself.`)) return;
+        const res = await sendRelay({ op: 'addToWorksheet', term, crns });
+        if (res.ok) setNotice({ kind: 'info', text: 'Worksheet opened in your Carleton Central tab. Review it and use Save As there; nothing was registered.' });
+        else showError(res);
+    };
+
+    return (
+        <div className="app">
+            <div className="top">
+                <h1>Carleton Central+ Schedule Planner</h1>
+                <select value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Term" disabled={busy}>
+                    {TERMS.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+                </select>
+                <button className="ghost" onClick={importMine} disabled={busy}>Import my registered classes</button>
+                <span className="muted">Sections are read from Carleton Central through your logged-in session. Nothing is registered or dropped from here.</span>
+            </div>
+            {notice && (
+                <div className={`banner ${notice.kind === 'info' ? 'info' : ''}`}>
+                    {notice.text}{' '}
+                    {notice.openCentral && <button className="small" onClick={() => chrome.tabs.create({ url: CENTRAL_URL })}>Open Carleton Central</button>}
+                </div>
+            )}
+            <div className="layout">
+                <div>
+                    <CourseList
+                        courses={planner.courses}
+                        counts={counts}
+                        reasons={reasons}
+                        topicChoices={topicChoices}
+                        onChooseTopics={chooseTopics}
+                        busy={busy}
+                        pinned={planner.locked.length + planner.excluded.length}
+                        onAdd={addCourse}
+                        onRemove={removeCourse}
+                        onRefresh={refreshAll}
+                        onResetPins={() => update((prev) => ({ ...prev, locked: [], excluded: [] }))}
+                    />
+                    <Preferences prefs={prefs} onPrefs={updatePrefs} planner={planner} onPlanner={update} avoidMine={avoidMine} onAvoidMine={updateAvoid} />
+                </div>
+                <div>
+                    <div className="panel">
+                        <div className="row space">
+                            <h2 style={{ margin: 0 }}>{busy ? 'Loading sections' : planner.courses.length ? `${examined}${exhausted ? '' : '+'} possible schedule(s)` : 'Schedules'}</h2>
+                            <div className="row">
+                                <button className="ghost" onClick={copyCrns} disabled={!current}>Copy CRNs</button>
+                                <button className="ghost" onClick={exportIcs} disabled={!current}>Export plan (.ics)</button>
+                                <button onClick={sendToWorksheet} disabled={!current}>Send to worksheet</button>
+                            </div>
+                        </div>
+                        {progress && (
+                            <div className="progress" role="status" aria-live="polite">
+                                <div className="progress-label">
+                                    <span className="spinner" aria-hidden="true" />
+                                    {progress.label}{progress.total > 1 ? ` (${progress.done + 1} of ${progress.total})` : ''}...
+                                </div>
+                                <div className="progress-track">
+                                    <div
+                                        className={`progress-fill ${progress.total <= 1 ? 'indeterminate' : ''}`}
+                                        style={progress.total > 1 ? { width: `${((progress.done + 0.5) / progress.total) * 100}%` } : undefined}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        {!busy && planner.courses.length > 0 && results.length === 0 && (
+                            <div className="warn">
+                                {blocking.length
+                                    ? `No schedule is possible because ${blocking.map((k) => `${k} (${reasons[k]})`).join(', ')}. Fix that course or remove it.`
+                                    : !exhausted
+                                    ? 'The search hit its limit before finding a schedule. Try removing a course or a constraint.'
+                                    : 'No conflict-free schedule matches. Try unlocking sections, allowing full sections, or removing unavailable times.'}
+                            </div>
+                        )}
+                        {!busy && !exhausted && results.length > 0 && (
+                            <div className="muted">Search stopped early (too many combinations to check them all); showing the best {results.length} of the first {examined} found.</div>
+                        )}
+                        {planner.courses.length === 0 && <div className="muted">Add courses on the left to see schedules.</div>}
+                    </div>
+                    <ResultsBrowser
+                        results={results}
+                        index={index}
+                        onIndex={setIndex}
+                        ratings={ratings}
+                        locked={lockedSet}
+                        excluded={excludedSet}
+                        onLock={(s) => update((prev) => ({ ...prev, locked: toggle(prev.locked, s.crn), excluded: prev.excluded.filter((c) => c !== s.crn) }))}
+                        onExclude={(s) => update((prev) => ({ ...prev, excluded: toggle(prev.excluded, s.crn), locked: prev.locked.filter((c) => c !== s.crn) }))}
+                        dark={dark}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
