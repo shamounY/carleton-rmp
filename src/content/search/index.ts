@@ -6,7 +6,7 @@ import { markConflicts, refreshMySchedule } from './conflicts';
 import { mountFilterBar } from './filters';
 import { addDetailsToggles } from './details';
 import { addPlannerButtons } from './addToPlanner';
-import { isDarkMode } from '../utils';
+import { ensureTheme } from '../theme';
 import { applyBuildingLinks } from '../buildingLinks';
 
 /**
@@ -15,8 +15,7 @@ import { applyBuildingLinks } from '../buildingLinks';
 const main = async () => {
     const settings = await getSettings();
     const term = getTermCode();
-    const dark = await isDarkMode();
-    if (dark) document.body.classList.add('ccp-dark');
+    ensureTheme();
 
     // Run the independent features; one failing must not break the RMP badges.
     const safe = async (fn: () => unknown | Promise<unknown>) => {
@@ -37,7 +36,7 @@ const main = async () => {
             refreshMySchedule(term).then((mine) => markConflicts(mine));
         });
     }
-    if (settings.filters) await safe(() => mountFilterBar(dark));
+    if (settings.filters) await safe(() => mountFilterBar());
     if (settings.details) await safe(addDetailsToggles);
     if (settings.buildings) await safe(() => applyBuildingLinks(getGroups().flatMap((g) => g.rows)));
     await safe(addPlannerButtons);

@@ -1,13 +1,14 @@
-const CSS = `
-:host { display: block; margin: 8px 0; }
-.bar { font: 13px system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px;
-  border: 1px solid #b8c0c8; border-radius: 8px; background: #f5f7fa; color: #1f2933; }
-.bar.dark { background: #1d232a; color: #e6ebf0; border-color: #36404b; }
-button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid #2f6fed; background: #2f6fed; color: #fff; cursor: pointer; }
-button.secondary { background: transparent; color: inherit; border-color: currentColor; }
-button:disabled { opacity: .55; cursor: default; }
-.note { flex-basis: 100%; font-size: 12px; line-height: 1.45; }
-.note.warn { color: #b45309; }
+import { SHADOW_BASE, ensureTheme } from './theme';
+
+const CSS = SHADOW_BASE + `
+:host { margin: 10px 0 14px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px;
+  border: 1px solid var(--ccp-rule); border-radius: 10px; background: var(--ccp-paper); font-size: 13px; }
+.brand { margin-right: 8px; font-weight: 700; font-size: 14px; letter-spacing: -.3px; }
+.brand::after { content: '+'; color: var(--ccp-accent); }
+.note { flex-basis: 100%; margin-top: 2px; color: var(--ccp-mute); font-size: 12.5px; line-height: 1.5; }
+.note.warn { color: var(--ccp-wait); }
+.note b { color: var(--ccp-ink); font-weight: 600; }
 .note ul { margin: 4px 0 0 18px; padding: 0; }
 `;
 
@@ -18,15 +19,17 @@ export interface Toolbar {
 }
 
 /** Creates a shadow-root toolbar at the top of the page content and returns helpers to fill it. */
-export const createToolbar = (dark: boolean, title = 'Carleton Central+'): Toolbar => {
+export const createToolbar = (title = 'Carleton Central'): Toolbar => {
+    ensureTheme();
     const host = document.createElement('div');
     host.id = 'ccp-toolbar';
     const shadow = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = CSS;
     const bar = document.createElement('div');
-    bar.className = `bar${dark ? ' dark' : ''}`;
-    const label = document.createElement('strong');
+    bar.className = 'bar';
+    const label = document.createElement('span');
+    label.className = 'brand';
     label.textContent = title;
     bar.appendChild(label);
     const note = document.createElement('div');
@@ -41,7 +44,7 @@ export const createToolbar = (dark: boolean, title = 'Carleton Central+'): Toolb
             const b = document.createElement('button');
             b.type = 'button';
             b.textContent = text;
-            if (secondary) b.className = 'secondary';
+            if (!secondary) b.className = 'primary';
             b.addEventListener('click', (e) => {
                 e.preventDefault();
                 onClick(b);

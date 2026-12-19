@@ -7,6 +7,7 @@ import {
 } from '../shared/solver';
 import { EMPTY_PLANNER, PlannerState, getPlanner, getRegisteredSchedule, getValue, setPlanner, setRegisteredSchedule, setValue } from '../shared/storage';
 import { Course, Section, TERMS, courseKey, plannerKey } from '../shared/types';
+import { colorFor } from '../components/WeekGrid';
 import { addCourseTo, addRegistered, applyRegisteredTopics, busyFromRegistered, createEchoFilter, mergeFetched } from './plannerState';
 import { RelayResponse, loadDetailSchedule, loadSections, sendRelay } from '../shared/relay';
 import { getAcademicTerm } from '../shared/academicDates';
@@ -42,7 +43,27 @@ const fetchRating = (prof: string): Promise<number | null> =>
 
 export function Planner() {
     const dark = useDark();
-    const [term, setTerm] = useState(TERMS[0].code);
+    // Opened from a Carleton Central page (e.g. the worksheet), the planner starts on that page's term.
+    const [term, setTerm] = useState(() => {
+        const asked = new URLSearchParams(window.location.search).get('term');
+        return TERMS.some((t) => t.code === asked) ? asked! : TERMS[0].code;
+    });
+    // An already open planner switches term when asked to show another one.
+    useEffect(() => {
+        if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
+        const onMessage = (msg: { action?: string; term?: string }) => {
+            if (msg?.action === 'plannerShowTerm' && TERMS.some((t) => t.code === msg.term)) setTerm(msg.term!);
+        };
+        chrome.runtime.onMessage.addListener(onMessage);
+        return () => chrome.runtime.onMessage.removeListener(onMessage);
+    }, []);
+    // Keep ?term= in step with the selected term, so a reload stays on the term the user picked.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('term') === term) return;
+        url.searchParams.set('term', term);
+        window.history.replaceState(null, '', url);
+    }, [term]);
     const [planner, setPlannerState] = useState<PlannerState>(EMPTY_PLANNER);
     const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFERENCES);
     const [avoidMine, setAvoidMine] = useState(false);
@@ -334,90 +355,135 @@ export function Planner() {
         else showError(res);
     };
 
+    const colors = useMemo(() => {
+        const keys = Array.from(new Set(planner.courses.map(courseKey)));
+        return Object.fromEntries(keys.map((k) => [k, colorFor(k, keys)]));
+    }, [planner.courses]);
+    const onLock = useCallback((s: Section) => update((prev) => ({ ...prev, locked: toggle(prev.locked, s.crn), excluded: prev.excluded.filter((c) => c !== s.crn) })), [update]);
+    const onExclude = useCallback((s: Section) => update((prev) => ({ ...prev, excluded: toggle(prev.excluded, s.crn), locked: prev.locked.filter((c) => c !== s.crn) })), [update]);
+    const termName = TERMS.find((t) => t.code === term)?.name ?? term;
+
     return (
         <div className="app">
-            <div className="top">
-                <h1>Carleton Central+ Schedule Planner</h1>
-                <select value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Term" disabled={busy}>
+            <header className="bar">
+                <div className="brand">
+                    <span className="wordmark">Planner</span>
+                    <span className="org">Carleton Central+</span>
+                </div>
+                <select className="term" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Term" disabled={busy}>
                     {TERMS.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
                 </select>
-                <button className="ghost" onClick={importMine} disabled={busy}>Import my registered classes</button>
-                <span className="muted">Sections are read from Carleton Central through your logged-in session. Nothing is registered or dropped from here.</span>
-            </div>
-            {notice && (
-                <div className={`banner ${notice.kind === 'info' ? 'info' : ''}`}>
-                    {notice.text}{' '}
-                    {notice.openCentral && <button className="small" onClick={() => chrome.tabs.create({ url: CENTRAL_URL })}>Open Carleton Central</button>}
-                </div>
-            )}
-            <div className="layout">
-                <div>
-                    <CourseList
-                        courses={planner.courses}
-                        counts={counts}
-                        reasons={reasons}
-                        topicChoices={topicChoices}
-                        onChooseTopics={chooseTopics}
-                        busy={busy}
-                        pinned={planner.locked.length + planner.excluded.length}
-                        onAdd={addCourse}
-                        onRemove={removeCourse}
-                        onRefresh={refreshAll}
-                        onResetPins={() => update((prev) => ({ ...prev, locked: [], excluded: [] }))}
-                    />
-                    <Preferences prefs={prefs} onPrefs={updatePrefs} planner={planner} onPlanner={update} avoidMine={avoidMine} onAvoidMine={updateAvoid} />
-                </div>
-                <div>
-                    <div className="panel">
-                        <div className="row space">
-                            <h2 style={{ margin: 0 }}>{busy ? 'Loading sections' : planner.courses.length ? `${examined}${exhausted ? '' : '+'} possible schedule(s)` : 'Schedules'}</h2>
-                            <div className="row">
-                                <button className="ghost" onClick={copyCrns} disabled={!current}>Copy CRNs</button>
-                                <button className="ghost" onClick={exportIcs} disabled={!current}>Export plan (.ics)</button>
-                                <button onClick={sendToWorksheet} disabled={!current}>Send to worksheet</button>
+                <button onClick={importMine} disabled={busy} title="Import my registered classes">
+                    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8m0 0l-3-3m3 3l3-3M3 12.5v1h10v-1" /></svg>
+                    <span className="import-label">Import registered classes</span>
+                </button>
+            </header>
+
+            <aside className="side">
+                <CourseList
+                    courses={planner.courses}
+                    colors={colors}
+                    counts={counts}
+                    reasons={reasons}
+                    topicChoices={topicChoices}
+                    onChooseTopics={chooseTopics}
+                    busy={busy}
+                    pinned={planner.locked.length + planner.excluded.length}
+                    onAdd={addCourse}
+                    onRemove={removeCourse}
+                    onRefresh={refreshAll}
+                    onResetPins={() => update((prev) => ({ ...prev, locked: [], excluded: [] }))}
+                />
+                <Preferences prefs={prefs} onPrefs={updatePrefs} planner={planner} onPlanner={update} avoidMine={avoidMine} onAvoidMine={updateAvoid} />
+                <p className="side-note">Sections are read from Carleton Central through your logged-in session. Nothing is registered or dropped from this page.</p>
+            </aside>
+
+            <main className="stage">
+                <div className="stage-inner">
+                    {notice && (
+                        <div className={`notice ${notice.kind}`} role="status">
+                            <p>{notice.text}</p>
+                            <div className="notice-actions">
+                                {notice.openCentral && <button className="primary" onClick={() => chrome.tabs.create({ url: CENTRAL_URL })}>Open Carleton Central</button>}
+                                <button className="quiet icon" onClick={() => setNotice(null)} aria-label="Dismiss">
+                                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                                </button>
                             </div>
                         </div>
-                        {progress && (
-                            <div className="progress" role="status" aria-live="polite">
-                                <div className="progress-label">
-                                    <span className="spinner" aria-hidden="true" />
-                                    {progress.label}{progress.total > 1 ? ` (${progress.done + 1} of ${progress.total})` : ''}...
+                    )}
+
+                    {progress && (
+                        <div className="progress" role="status" aria-live="polite">
+                            <div className="progress-label">
+                                <span className="spinner" aria-hidden="true" />
+                                {progress.label}{progress.total > 1 ? ` (${progress.done + 1} of ${progress.total})` : ''}
+                            </div>
+                            <div className="progress-track">
+                                <div
+                                    className={`progress-fill ${progress.total <= 1 ? 'indeterminate' : ''}`}
+                                    style={progress.total > 1 ? { width: `${((progress.done + 0.5) / progress.total) * 100}%` } : undefined}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {planner.courses.length === 0 && !busy && (
+                        <div className="empty">
+                            <h1>Plan {termName} without the conflicts.</h1>
+                            <p>Add the courses you want on the left. Every combination of sections that fits together is ranked by your preferences, with professor ratings included.</p>
+                            <button className="primary" onClick={importMine}>Start from my registered classes</button>
+                        </div>
+                    )}
+
+                    {!busy && planner.courses.length > 0 && results.length === 0 && (
+                        <div className="problem-box">
+                            {blocking.length
+                                ? `No schedule is possible because ${blocking.map((k) => `${k} (${reasons[k]})`).join(', ')}. Fix that course or remove it.`
+                                : !exhausted
+                                ? 'The search hit its limit before finding a schedule. Remove a course or a constraint and try again.'
+                                : 'No conflict-free schedule matches. Unlock some sections, allow full sections, or remove times you can\'t attend.'}
+                        </div>
+                    )}
+
+                    {current && (
+                        <>
+                            <div className="head">
+                                <div className="stepper">
+                                    <h1 aria-live="polite">Schedule {index + 1}<span className="of">of {results.length}</span></h1>
+                                    <div className="nav">
+                                        <button onClick={() => setIndex(Math.max(0, index - 1))} disabled={index === 0} aria-label="Previous schedule">
+                                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3L5 8l5 5" /></svg>
+                                        </button>
+                                        <button onClick={() => setIndex(Math.min(results.length - 1, index + 1))} disabled={index >= results.length - 1} aria-label="Next schedule">
+                                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3l5 5-5 5" /></svg>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div className="progress-track">
-                                    <div
-                                        className={`progress-fill ${progress.total <= 1 ? 'indeterminate' : ''}`}
-                                        style={progress.total > 1 ? { width: `${((progress.done + 0.5) / progress.total) * 100}%` } : undefined}
-                                    />
+                                <div className="actions">
+                                    <button onClick={copyCrns}>Copy CRNs</button>
+                                    <button onClick={exportIcs}>Export to calendar</button>
+                                    <button className="primary" onClick={sendToWorksheet}>Send to worksheet</button>
                                 </div>
                             </div>
-                        )}
-                        {!busy && planner.courses.length > 0 && results.length === 0 && (
-                            <div className="warn">
-                                {blocking.length
-                                    ? `No schedule is possible because ${blocking.map((k) => `${k} (${reasons[k]})`).join(', ')}. Fix that course or remove it.`
-                                    : !exhausted
-                                    ? 'The search hit its limit before finding a schedule. Try removing a course or a constraint.'
-                                    : 'No conflict-free schedule matches. Try unlocking sections, allowing full sections, or removing unavailable times.'}
-                            </div>
-                        )}
-                        {!busy && !exhausted && results.length > 0 && (
-                            <div className="muted">Search stopped early (too many combinations to check them all); showing the best {results.length} of the first {examined} found.</div>
-                        )}
-                        {planner.courses.length === 0 && <div className="muted">Add courses on the left to see schedules.</div>}
-                    </div>
-                    <ResultsBrowser
-                        results={results}
-                        index={index}
-                        onIndex={setIndex}
-                        ratings={ratings}
-                        locked={lockedSet}
-                        excluded={excludedSet}
-                        onLock={(s) => update((prev) => ({ ...prev, locked: toggle(prev.locked, s.crn), excluded: prev.excluded.filter((c) => c !== s.crn) }))}
-                        onExclude={(s) => update((prev) => ({ ...prev, excluded: toggle(prev.excluded, s.crn), locked: prev.locked.filter((c) => c !== s.crn) }))}
-                        dark={dark}
-                    />
+                            <p className="summary">
+                                {exhausted
+                                    ? `${examined} possible ${examined === 1 ? 'schedule' : 'schedules'}, best first. This one scores ${current.score}.`
+                                    : `Too many combinations to check them all, so these are the best ${results.length} of the first ${examined} found. This one scores ${current.score}.`}
+                            </p>
+                            <ResultsBrowser
+                                schedule={current.schedule}
+                                colors={colors}
+                                ratings={ratings}
+                                locked={lockedSet}
+                                excluded={excludedSet}
+                                onLock={onLock}
+                                onExclude={onExclude}
+                                dark={dark}
+                            />
+                        </>
+                    )}
                 </div>
-            </div>
+            </main>
         </div>
     );
 }

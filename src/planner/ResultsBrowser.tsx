@@ -2,13 +2,12 @@ import { useMemo } from 'react';
 import { WeekGrid, WEEK_GRID_CSS } from '../components/WeekGrid';
 import { sectionsToGridEvents } from '../components/scheduleEvents';
 import { Schedule, Ratings, walkingProblems } from '../shared/solver';
-import { determineRatingColour } from '../content/utils';
-import { Section } from '../shared/types';
+import { Section, courseKey } from '../shared/types';
 
 interface Props {
-    results: { schedule: Schedule; score: number }[];
-    index: number;
-    onIndex: (i: number) => void;
+    schedule: Schedule;
+    /** Colour per course code, shared with the course list */
+    colors: Record<string, string>;
     ratings: Ratings;
     locked: Set<string>;
     excluded: Set<string>;
@@ -19,62 +18,69 @@ interface Props {
 
 const DAY: Record<string, string> = { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri', S: 'Sat', U: 'Sun' };
 
-export function ResultsBrowser({ results, index, onIndex, ratings, locked, excluded, onLock, onExclude, dark }: Props) {
-    const current = results[index];
-    const sections = useMemo(() => (current ? current.schedule.flatMap((b) => b.sections) : []), [current]);
+const tone = (r: number) => (r >= 4 ? 'good' : r >= 3 ? 'ok' : 'low');
+
+/** RateMyProfessors average, with a dot coloured by how good it is. */
+export const Rating = ({ value }: { value: number | null | undefined }) =>
+    typeof value === 'number' && value > 0
+        ? <span className={`rt ${tone(value)}`} title={`RateMyProfessors ${value.toFixed(1)} / 5`}>{value.toFixed(1)}</span>
+        : null;
+
+/** Week grid and section list for one candidate schedule. */
+export function ResultsBrowser({ schedule, colors, ratings, locked, excluded, onLock, onExclude, dark }: Props) {
+    const sections = useMemo(() => schedule.flatMap((b) => b.sections), [schedule]);
     const { events, online } = useMemo(
         () => sectionsToGridEvents(sections, {
             locked,
             onClick: onLock,
-            extra: (s) => {
-                const r = ratings[s.instructor];
-                return (
-                    <>
-                        {s.instructor && (
-                            <div className="s">
-                                {typeof r === 'number' && r > 0 && <span className="badge" style={{ background: determineRatingColour(r) }}>{r.toFixed(1)}</span>}
-                                {s.instructor}
-                            </div>
-                        )}
-                    </>
-                );
-            },
+            colorOf: (s) => colors[courseKey(s)],
+            extra: (s) => (s.instructor ? <div className="s"><Rating value={ratings[s.instructor]} />{s.instructor}</div> : null),
         }),
-        [sections, ratings, locked, onLock],
+        [sections, colors, ratings, locked, onLock],
     );
-    const walking = useMemo(() => (current ? walkingProblems(current.schedule) : []), [current]);
+    const walking = useMemo(() => walkingProblems(schedule), [schedule]);
 
-    if (!current) return null;
     return (
-        <div>
+        <>
             <style>{WEEK_GRID_CSS}</style>
-            <div className="row space">
-                <div className="row">
-                    <button className="ghost" onClick={() => onIndex(Math.max(0, index - 1))} disabled={index === 0} aria-label="Previous schedule">&larr;</button>
-                    <strong>{index + 1} of {results.length}</strong>
-                    <button className="ghost" onClick={() => onIndex(Math.min(results.length - 1, index + 1))} disabled={index >= results.length - 1} aria-label="Next schedule">&rarr;</button>
-                </div>
-                <span className="muted">Score {current.score}</span>
-            </div>
             <WeekGrid events={events} dark={dark} />
-            {online.length > 0 && <div className="muted" style={{ margin: '6px 0' }}>Online / unscheduled: {online.map((s) => `${s.subject} ${s.number} ${s.section}`).join(', ')}</div>}
-            {walking.map((w, i) => (
-                <div className="warn" key={i}>Warning: {DAY[w.day]} {w.from} to {w.to}, about {w.walk} min walk with {w.gap} min between classes.</div>
-            ))}
-            <div className="panel" style={{ marginTop: 12 }}>
-                <h2>Sections (click a block to lock; use the buttons to lock or exclude)</h2>
-                {sections.map((s) => (
-                    <div className="sec" key={s.crn}>
-                        <span>
-                            {s.subject} {s.number} {s.section} <span className="muted">{s.title} - CRN {s.crn} - {s.scheduleType} {s.instructor && `- ${s.instructor}`}{s.status !== 'Open' ? ` - ${s.status}` : ''}</span>
-                        </span>
-                        <span>
-                            <button className="ghost small" onClick={() => onLock(s)}>{locked.has(s.crn) ? 'Unlock' : 'Lock'}</button>{' '}
-                            <button className="ghost small" onClick={() => onExclude(s)}>{excluded.has(s.crn) ? 'Include' : 'Exclude'}</button>
-                        </span>
-                    </div>
-                ))}
-            </div>
-        </div>
+            {(online.length > 0 || walking.length > 0) && (
+                <div className="below">
+                    {online.length > 0 && <div className="muted">Online or unscheduled: {online.map((s) => `${s.subject} ${s.number} ${s.section}`).join(', ')}</div>}
+                    {walking.map((w, i) => (
+                        <div className="warn" key={i}>{DAY[w.day]}, {w.from} to {w.to}: about {w.walk} min walk with only {w.gap} min between classes.</div>
+                    ))}
+                </div>
+            )}
+            <section className="sections" aria-labelledby="sections-h">
+                <div className="sections-head">
+                    <h2 id="sections-h">Sections in this schedule</h2>
+                    <p>Lock a section to keep it in every schedule. Exclude it to never see it again.</p>
+                </div>
+                <ul className="sec-list">
+                    {sections.map((s) => {
+                        const isLocked = locked.has(s.crn);
+                        return (
+                            <li className={`sec ${isLocked ? 'locked' : ''}`} key={s.crn}>
+                                <span className="swatch" style={{ ['--c' as string]: colors[courseKey(s)] }} />
+                                <div style={{ minWidth: 0 }}>
+                                    <div className="sec-code">{s.subject} {s.number} {s.section}<span className="type">{s.scheduleType}</span></div>
+                                    <div className="sec-sub">{s.title}{s.instructor && <> with {s.instructor}</>}</div>
+                                </div>
+                                <div className="sec-meta">
+                                    {s.status !== 'Open' && <span className="pill">{s.status}</span>}
+                                    <Rating value={ratings[s.instructor]} />
+                                    <span className="mono" title="CRN">CRN {s.crn}</span>
+                                </div>
+                                <div className="sec-actions">
+                                    <button aria-pressed={isLocked} onClick={() => onLock(s)}>{isLocked ? 'Locked' : 'Lock'}</button>
+                                    <button className="quiet" onClick={() => onExclude(s)}>{excluded.has(s.crn) ? 'Include' : 'Exclude'}</button>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </section>
+        </>
     );
 }

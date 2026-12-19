@@ -5,6 +5,7 @@ import { hasConflict } from './conflicts';
 import { SectionGroup } from '../../shared/carleton/parseSearchResults';
 import { parseClock } from '../../shared/time';
 import { DayCode } from '../../shared/types';
+import { SHADOW_BASE, ensureTheme } from '../theme';
 
 interface FilterState {
     hideFull: boolean;
@@ -19,15 +20,25 @@ interface FilterState {
 const DEFAULT_STATE: FilterState = { hideFull: false, hideConflicts: false, notBefore: '', notAfter: '', avoidDays: [], sort: 'original' };
 const KEY = 'filters:state';
 
-const CSS = `
-:host { display: block; margin: 8px 0; }
-.bar { font: 13px system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px;
-  border: 1px solid #b8c0c8; border-radius: 8px; background: #f5f7fa; color: #1f2933; }
-.bar.dark { background: #1d232a; color: #e6ebf0; border-color: #36404b; }
-label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
-input[type=time], select { font: inherit; padding: 1px 4px; }
-.title { font-weight: 700; }
-.count { margin-left: auto; opacity: .75; }
+const CSS = SHADOW_BASE + `
+:host { margin: 10px 0 12px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px;
+  border: 1px solid var(--ccp-rule); border-radius: 10px; background: var(--ccp-paper); font-size: 13px; }
+.title { font-weight: 600; font-size: 14px; letter-spacing: -.1px; }
+.group { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.label { color: var(--ccp-mute); }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--ccp-field); background: var(--ccp-paper); cursor: pointer; user-select: none; transition: background-color .12s, border-color .12s; }
+.chip:hover { border-color: var(--ccp-ink); }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip:has(input:checked) { background: var(--ccp-ink); border-color: var(--ccp-ink); color: var(--ccp-paper); }
+.chip:has(input:focus-visible) { outline: 2px solid var(--ccp-accent); outline-offset: 2px; }
+.day { min-width: 34px; min-height: 30px; padding: 0; justify-content: center; border-radius: 7px; font-size: 12.5px; }
+.chip svg { display: none; }
+.chip:has(input:checked) svg { display: block; }
+input[type=time] { width: 92px; padding: 0 6px; }
+input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+.count { margin-left: auto; color: var(--ccp-mute); font-variant-numeric: tabular-nums; }
 `;
 
 const DAYS: [DayCode, string][] = [['M', 'Mon'], ['T', 'Tue'], ['W', 'Wed'], ['R', 'Thu'], ['F', 'Fri']];
@@ -54,7 +65,7 @@ const firstStart = (g: SectionGroup) => g.section.meetings.find((m) => m.start !
  * Filter + sort bar rendered in a shadow root above the results. Hiding and sorting operate on whole row groups
  * (main row, meeting rows, info rows, spacer) so a section is never split.
  */
-export const mountFilterBar = async (isDark: boolean) => {
+export const mountFilterBar = async () => {
     const groups = getGroups();
     if (!groups.length) return;
     const firstTable = groups[0].mainRow.closest('table');
@@ -62,36 +73,42 @@ export const mountFilterBar = async (isDark: boolean) => {
     const originalOrder = groups.slice();
     const state: FilterState = { ...DEFAULT_STATE, ...(await getValue<Partial<FilterState>>(KEY, {})) };
 
+    ensureTheme();
     const host = document.createElement('div');
     const shadow = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = CSS;
     const bar = document.createElement('div');
-    bar.className = `bar${isDark ? ' dark' : ''}`;
+    bar.className = 'bar';
+    const check = '<svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
     bar.innerHTML = `
         <span class="title">Filters</span>
-        <label><input type="checkbox" id="full"> Hide full / closed</label>
-        <label><input type="checkbox" id="conf"> Hide conflicts</label>
-        <label>No classes before <input type="time" id="before"></label>
-        <label>or after <input type="time" id="after"></label>
-        <span id="days"></span>
-        <label>Sort <select id="sort">
-            <option value="original">Original order</option>
+        <span class="group">
+            <label class="chip"><input type="checkbox" id="full">${check}Hide full</label>
+            <label class="chip"><input type="checkbox" id="conf">${check}Hide conflicts</label>
+        </span>
+        <span class="group"><span class="label">Classes from</span><input type="time" id="before" aria-label="No classes before">
+            <span class="label">to</span><input type="time" id="after" aria-label="No classes after"></span>
+        <span class="group" id="days" role="group" aria-label="Days to skip"><span class="label">Skip</span></span>
+        <label class="group"><span class="label">Sort by</span><select id="sort">
+            <option value="original">Carleton's order</option>
             <option value="rating">Instructor rating</option>
             <option value="start">Start time</option>
             <option value="section">Section</option>
         </select></label>
-        <span class="count" id="count"></span>`;
+        <span class="count" id="count" aria-live="polite"></span>`;
     shadow.append(style, bar);
     const $ = <T extends HTMLElement>(id: string) => bar.querySelector<T>('#' + id)!;
     const daysBox = $('days');
-    daysBox.append('Avoid: ');
     const dayInputs = DAYS.map(([code, label]) => {
         const l = document.createElement('label');
+        l.className = 'chip day';
+        l.title = `Hide sections that meet on ${label}`;
         const i = document.createElement('input');
         i.type = 'checkbox';
         i.value = code;
-        l.append(i, ` ${label}`);
+        i.setAttribute('aria-label', `Skip ${label}`);
+        l.append(i, label.slice(0, 2));
         daysBox.appendChild(l);
         return i;
     });
@@ -113,6 +130,7 @@ export const mountFilterBar = async (isDark: boolean) => {
             g.rows.forEach((r) => { r.style.display = ok && r.dataset.ccpCollapsed !== '1' ? '' : 'none'; });
         }
         $('count').textContent = `${shown} of ${groups.length} sections`;
+        document.dispatchEvent(new CustomEvent('ccp-filtered'));
         // Sort: reinsert group rows in order after the first group's position.
         const sorted = originalOrder.slice();
         if (state.sort === 'rating') {

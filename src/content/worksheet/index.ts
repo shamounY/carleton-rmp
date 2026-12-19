@@ -1,7 +1,6 @@
 import { parseWorksheet } from '../../shared/carleton/parseWorksheet';
 import { setWorksheetSchedule, getSettings } from '../../shared/storage';
 import { createToolbar } from '../toolbar';
-import { isDarkMode } from '../utils';
 import { termCodeFromName } from '../../shared/academicDates';
 
 /**
@@ -14,9 +13,9 @@ const main = async () => {
     if (term && data.found) await setWorksheetSchedule(term, data.sections);
     const settings = await getSettings();
     if (!settings.conflicts && !settings.filters) return;
-    const toolbar = createToolbar(await isDarkMode());
+    const toolbar = createToolbar();
     toolbar.addButton('Open in Schedule Planner', () => {
-        chrome.runtime.sendMessage({ action: 'openPlanner' });
+        chrome.runtime.sendMessage({ action: 'openPlanner', term: term || undefined });
     });
     toolbar.setNote(`Saved ${data.sections.length} worksheet course(s) for conflict checking. The planner never registers or drops courses.`);
 };

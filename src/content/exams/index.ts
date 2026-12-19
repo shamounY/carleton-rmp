@@ -1,5 +1,4 @@
 import { createToolbar } from '../toolbar';
-import { isDarkMode } from '../utils';
 
 /**
  * Exam schedule pages (`pkg_exam_class_list.*`).
@@ -10,7 +9,7 @@ import { isDarkMode } from '../utils';
  */
 const main = async () => {
     if (!/p_exam_list/.test(location.pathname)) return;
-    const toolbar = createToolbar(await isDarkMode());
+    const toolbar = createToolbar();
     const btn = toolbar.addButton('Add exams to calendar', () => undefined);
     btn.disabled = true;
     toolbar.setNote('Exam export is not available yet: exams have not been posted, so the page layout is unknown.');

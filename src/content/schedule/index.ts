@@ -1,6 +1,5 @@
 import { createElement } from 'react';
 import { createToolbar, esc } from '../toolbar';
-import { isDarkMode } from '../utils';
 import { getSettings, setRegisteredSchedule } from '../../shared/storage';
 import { parseDetailSchedule } from '../../shared/carleton/parseDetailSchedule';
 import { getCentralClient } from '../../shared/carleton/fetchSections';
@@ -63,8 +62,7 @@ const main = async () => {
     }
 
     if (!settings.calendarExport && !settings.termView) return;
-    const dark = await isDarkMode();
-    const toolbar = createToolbar(dark);
+    const toolbar = createToolbar();
 
     if (settings.calendarExport) {
         toolbar.addButton('Export to calendar (.ics)', async (btn) => {
@@ -120,7 +118,7 @@ const main = async () => {
                     return;
                 }
                 const academic = getAcademicTerm(sections[0]?.term);
-                mount = mountShadow(host, createElement(TermView, { sections, academic, dark }), WEEK_GRID_CSS);
+                mount = mountShadow(host, createElement(TermView, { sections, academic }), WEEK_GRID_CSS);
                 btn.textContent = 'Hide term view';
             } catch (e) {
                 toolbar.setNote(`Could not load the term view: ${esc(e instanceof Error ? e.message : String(e))}`, true);

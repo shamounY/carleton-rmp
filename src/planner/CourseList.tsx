@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Course, plannerKey } from '../shared/types';
+import { Course, courseKey, plannerKey } from '../shared/types';
 
 interface Props {
     courses: Course[];
+    /** Grid colour per course code, so list and timetable match */
+    colors: Record<string, string>;
     counts: Record<string, number>;
     /** Why a course has no way to take it (keyed like counts) */
     reasons: Record<string, string | null>;
@@ -31,26 +33,30 @@ function TopicPicker({ course, topics, onChoose }: { course: Course; topics: str
     if (!topics.length) return <div className="muted topics">Every topic offered is already in your list.</div>;
     return (
         <div className="topics">
-            <div className="muted">Each section of {course.subject} {course.number} is a different class. Pick the one(s) you want:</div>
+            <div className="muted">Each section of {course.subject} {course.number} is a different class. Pick the ones you want.</div>
             {topics.map((t) => (
-                <label className="row" key={t}>
+                <label key={t}>
                     <input type="checkbox" checked={picked.includes(t)} onChange={() => toggle(t)} /> {t}
                 </label>
             ))}
-            <button className="small" disabled={!picked.length} onClick={() => onChoose(course, picked)}>
+            <button className="primary" disabled={!picked.length} onClick={() => onChoose(course, picked)}>
                 Add {picked.length > 1 ? `${picked.length} topics` : 'topic'}
             </button>
         </div>
     );
 }
 
-export function CourseList({ courses, counts, reasons, topicChoices, onChooseTopics, busy, pinned, onAdd, onRemove, onRefresh, onResetPins }: Props) {
+const Cross = () => (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+);
+
+export function CourseList({ courses, colors, counts, reasons, topicChoices, onChooseTopics, busy, pinned, onAdd, onRemove, onRefresh, onResetPins }: Props) {
     const [text, setText] = useState('');
     const [error, setError] = useState('');
     const add = () => {
         const c = parseCourseInput(text);
         if (!c) {
-            setError('Use a course like COMP 2404');
+            setError('Enter a subject and number, like COMP 2404.');
             return;
         }
         setError('');
@@ -58,36 +64,49 @@ export function CourseList({ courses, counts, reasons, topicChoices, onChooseTop
         onAdd(c);
     };
     return (
-        <div className="panel">
-            <h2>Courses</h2>
-            <div className="row">
-                <input type="text" value={text} placeholder="COMP 2404" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} size={12} aria-label="Course code" />
-                <button onClick={add} disabled={busy}>Add</button>
-                <button className="ghost" onClick={onRefresh} disabled={busy || !courses.length}>Refresh sections</button>
-                {pinned > 0 && <button className="ghost" onClick={onResetPins}>Clear {pinned} lock(s)/exclude(s)</button>}
+        <section className="block courses-block" aria-labelledby="courses-h">
+            <div className="block-head">
+                <h2 id="courses-h">Courses</h2>
+                {courses.length > 0 && <span className="count">{courses.length} planned</span>}
             </div>
-            {error && <div className="warn">{error}</div>}
-            {courses.length === 0 && <div className="muted">Add the courses you want to take this term.</div>}
-            {courses.map((c) => {
-                const key = plannerKey(c);
-                return (
-                    <div className="course-entry" key={key}>
-                        <div className="course">
-                            <span>
-                                {c.subject} {c.number}
-                                {c.topic && <span className="topic"> {c.topic}</span>}{' '}
-                                {busy && reasons[key] === 'Sections not loaded yet'
-                                    ? <span className="muted">Loading...</span>
-                                    : reasons[key]
-                                    ? <span className="warn">{reasons[key]}</span>
-                                    : <span className="muted">{counts[key] !== undefined ? `${counts[key]} way(s) to take it` : ''}</span>}
-                            </span>
-                            <button className="ghost small" onClick={() => onRemove(c)} aria-label={`Remove ${key}`}>Remove</button>
-                        </div>
-                        {topicChoices[key] && <TopicPicker course={c} topics={topicChoices[key]} onChoose={onChooseTopics} />}
-                    </div>
-                );
-            })}
-        </div>
+            <form className="add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+                <input type="text" value={text} placeholder="Add a course, like COMP 2404" onChange={(e) => setText(e.target.value)} aria-label="Course code" aria-invalid={!!error} />
+                <button type="submit" className="primary" disabled={busy}>Add</button>
+            </form>
+            {error && <div className="warn add-error" role="alert">{error}</div>}
+            {courses.length === 0 && <p className="empty-hint">Add each course you want to take this term. Sections load from Carleton Central.</p>}
+            {courses.length > 0 && (
+                <ul className="courses">
+                    {courses.map((c) => {
+                        const key = plannerKey(c);
+                        const reason = reasons[key];
+                        return (
+                            <li className="course" key={key}>
+                                <div className="course-row">
+                                    <span className="swatch" style={{ ['--c' as string]: colors[courseKey(c)] }} />
+                                    <div>
+                                        <span className="course-code">{c.subject} {c.number}</span>
+                                        {c.topic && <span className="course-topic">{c.topic}</span>}
+                                        {busy && reason === 'Sections not loaded yet'
+                                            ? <span className="course-status">Loading sections</span>
+                                            : reason
+                                            ? <span className="course-status problem">{reason}</span>
+                                            : counts[key] !== undefined && <span className="course-status">{counts[key] === 1 ? '1 way to take it' : `${counts[key]} ways to take it`}</span>}
+                                    </div>
+                                    <button className="quiet icon" onClick={() => onRemove(c)} aria-label={`Remove ${key}`} title="Remove"><Cross /></button>
+                                </div>
+                                {topicChoices[key] && <TopicPicker course={c} topics={topicChoices[key]} onChoose={onChooseTopics} />}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+            {(courses.length > 0 || pinned > 0) && (
+                <div className="course-tools">
+                    {courses.length > 0 && <button className="quiet" onClick={onRefresh} disabled={busy}>Refresh sections</button>}
+                    {pinned > 0 && <button className="quiet" onClick={onResetPins}>Clear {pinned} {pinned === 1 ? 'lock or exclusion' : 'locks and exclusions'}</button>}
+                </div>
+            )}
+        </section>
     );
 }

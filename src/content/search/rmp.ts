@@ -1,5 +1,4 @@
-import '../styles.css';
-import { getProfessorRating, createProfessorRatingHTML } from "../utils";
+import { getProfessorRating, ProfessorRating, ratingTone } from '../utils';
 import { parseSearchResults } from '../../shared/carleton/parseSearchResults';
 
 /** Average ratings of professors found so far (name -> avgRating). Used by the filter bar's rating sort. */
@@ -14,72 +13,123 @@ const findInstructorCells = (): Element[] => {
     return Array.from(document.querySelectorAll('td[width="9%"]:last-child'));
 };
 
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+};
+
+const num = (v: unknown): number | null => {
+    const n = Number(v);
+    return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n;
+};
+
+let tipCount = 0;
+
+// Close any open rating card when filtering or sorting moves rows around under it.
+const closeTips = () => document.querySelectorAll('.ccp-tip.is-open').forEach((t) => t.classList.remove('is-open'));
+document.addEventListener('ccp-filtered', closeTips);
+window.addEventListener('scroll', closeTips, { passive: true, capture: true });
+
+/** Builds the rating chip and its hover / focus card. */
+const buildRating = (profName: string, info: ProfessorRating): HTMLElement => {
+    const rating = num(info.avgRating) ?? 0;
+    const tone = `ccp-${ratingTone(rating)}`;
+    const difficulty = num(info.avgDifficulty);
+    const again = num(info.wouldTakeAgainPercent);
+    const count = num(info.numRatings);
+    const id = `ccp-tip-${++tipCount}`;
+
+    const wrap = el('div', 'ccp-rating');
+    const chip = el('span', `ccp-score ${tone}`);
+    chip.appendChild(el('span', undefined, rating.toFixed(1)));
+    chip.tabIndex = 0;
+    chip.setAttribute('aria-describedby', id);
+    chip.setAttribute('aria-label', `RateMyProfessors rating ${rating.toFixed(1)} out of 5`);
+
+    const tip = el('div', `ccp-tip ${tone}`);
+    tip.id = id;
+    tip.setAttribute('role', 'tooltip');
+    tip.appendChild(el('div', 'ccp-tip-name', profName));
+    const score = el('div', 'ccp-tip-score');
+    score.append(el('b', undefined, rating.toFixed(1)), el('span', undefined, '/ 5'), el('i'));
+    tip.appendChild(score);
+    tip.appendChild(el('div', 'ccp-tip-sub', count ? `Overall quality from ${count} ${count === 1 ? 'rating' : 'ratings'}` : 'Overall quality'));
+    const metric = (label: string, value: string, fill: number) => {
+        const m = el('div', 'ccp-tip-metric');
+        const head = el('div');
+        head.append(el('span', undefined, label), el('span', undefined, value));
+        const bar = el('div', 'ccp-tip-bar');
+        const f = el('span');
+        f.style.width = `${Math.max(0, Math.min(100, fill))}%`;
+        bar.appendChild(f);
+        m.append(head, bar);
+        tip.appendChild(m);
+    };
+    metric('Difficulty', difficulty !== null ? `${difficulty.toFixed(1)} / 5` : 'No data', difficulty !== null ? (difficulty / 5) * 100 : 0);
+    metric('Would take again', again !== null && again > 0 ? `${Math.round(again)}%` : 'No data', again !== null && again > 0 ? again : 0);
+    if (info.legacyId) {
+        const a = el('a', undefined, 'View on RateMyProfessors');
+        a.href = `https://www.ratemyprofessors.com/professor/${encodeURIComponent(String(info.legacyId))}`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        tip.appendChild(a);
+    }
+    // The card lives on <body> so table cells cannot clip it.
+    document.body.appendChild(tip);
+
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const show = () => {
+        clearTimeout(hideTimer);
+        const r = chip.getBoundingClientRect();
+        const w = tip.offsetWidth;
+        const h = tip.offsetHeight;
+        // Open to the left of the chip, top-aligned with it, so the card never covers the filter bar above the
+        // results; flip upward near the bottom of the window.
+        let left = r.left - w - 10;
+        if (left < 8) left = Math.min(window.innerWidth - w - 8, r.right + 10);
+        let top = r.top - 12;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
+        tip.style.left = `${Math.max(8, left)}px`;
+        tip.style.top = `${top}px`;
+        tip.classList.add('is-open');
+    };
+    const hide = () => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => tip.classList.remove('is-open'), 120);
+    };
+    chip.addEventListener('mouseenter', show);
+    chip.addEventListener('mouseleave', hide);
+    chip.addEventListener('focus', show);
+    chip.addEventListener('blur', hide);
+    chip.addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.classList.remove('is-open'); });
+    tip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+    tip.addEventListener('mouseleave', hide);
+
+    wrap.appendChild(chip);
+    return wrap;
+};
+
 /**
- * Adds RateMyProfessors badges and tooltips next to every instructor name.
+ * Adds RateMyProfessors ratings next to every instructor name.
  * Resolves once every rating lookup has finished.
  */
 export const runRmp = async (): Promise<void> => {
     const professorCells = findInstructorCells();
 
-    // Loop through professors, get rating, and display
-    await Promise.all(Array.from(professorCells).map(async prof => {
+    await Promise.all(Array.from(professorCells).map(async (prof) => {
         const profName = prof.textContent?.trim();
-        if (!profName || profName === "Instructor") {
-            return
-        }
-    
-        const originalContent = prof.innerHTML;
+        if (!profName || profName === 'Instructor') return;
 
         const profInfo = await getProfessorRating(profName);
-        ratingsByName[profName] = profInfo ? Number(profInfo.avgRating) : null;
+        ratingsByName[profName] = profInfo ? num(profInfo.avgRating) : null;
         document.dispatchEvent(new CustomEvent('ccp-ratings'));
 
-        if (profInfo) {
-            const newHTML = await createProfessorRatingHTML(profName, profInfo, originalContent);
-            prof.innerHTML = newHTML;
-
-            const tooltip = prof.querySelector(".tooltip-container");
-            const tooltipText = prof.querySelector(".tooltip") as HTMLElement;
-
-            if (tooltip && tooltipText) {
-                let hideTimeout: ReturnType<typeof setTimeout>;
-        
-                const showTooltip = () => {
-                    clearTimeout(hideTimeout);
-                
-                    // Calculate and set position
-                    const tooltipRect = tooltip.getBoundingClientRect();
-                    const tooltipTextRect = tooltipText.getBoundingClientRect();
-                
-                    // Position to the left of the rating badge with some spacing
-                    const left = tooltipRect.left - tooltipTextRect.width - 10;
-                    const top = tooltipRect.top + (tooltipRect.height / 2) - (tooltipTextRect.height / 2);
-                
-                    tooltipText.style.left = `${Math.max(10, left)}px`;
-                    tooltipText.style.top = `${top}px`;
-                
-                    tooltipText.style.visibility = "visible";
-                    tooltipText.style.opacity = "1";
-                };
-        
-                const hideTooltip = () => {
-                    hideTimeout = setTimeout(() => {
-                        tooltipText.style.visibility = "hidden";
-                        tooltipText.style.opacity = "0";
-                    }, 100);
-                };
-        
-                tooltip.addEventListener("mouseenter", showTooltip);
-                tooltip.addEventListener("mouseleave", hideTooltip);
-            }        
-        }
-
-        else {
-            prof.innerHTML = `
-                ${originalContent}
-                <br/>
-                <span class="na">N/A</span>
-            `;
-        }
+        // Wrap the name so the rating sits directly under it, lined up with its start.
+        const wrap = el('span', 'ccp-instructor');
+        wrap.append(...Array.from(prof.childNodes));
+        wrap.appendChild(profInfo && num(profInfo.avgRating) ? buildRating(profName, profInfo) : el('span', 'ccp-norating', 'No rating'));
+        prof.appendChild(wrap);
     }));
 };

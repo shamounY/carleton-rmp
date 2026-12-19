@@ -9,7 +9,7 @@ const DAY: Record<string, string> = { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F:
 const fmt = (iso: string | null) => (iso ? iso.slice(5) : '?');
 
 /** Full-week colour-coded view of the registered schedule, with rooms, date-range flags and walking warnings. */
-export function TermView({ sections, academic, dark }: { sections: Section[]; academic: AcademicTerm | null; dark: boolean }) {
+export function TermView({ sections, academic }: { sections: Section[]; academic: AcademicTerm | null }) {
     const { events, online } = useMemo(
         () => sectionsToGridEvents(sections, {
             extra: (s, m) => (
@@ -25,15 +25,15 @@ export function TermView({ sections, academic, dark }: { sections: Section[]; ac
     const walking = useMemo(() => walkingProblems([{ course: '', primary: sections[0], sections }]), [sections]);
     return (
         <div>
-            <WeekGrid events={events} dark={dark} />
+            <WeekGrid events={events} />
             {online.length > 0 && (
-                <p style={{ font: '13px system-ui', margin: '8px 2px' }}>
-                    Online / unscheduled: {online.map((s) => `${s.subject} ${s.number} ${s.section}`).join(', ')}
+                <p style={{ font: '13px var(--ccp-font)', color: 'var(--ccp-mute)', margin: '10px 2px' }}>
+                    Online or unscheduled: {online.map((s) => `${s.subject} ${s.number} ${s.section}`).join(', ')}
                 </p>
             )}
             {walking.map((w, i) => (
-                <p key={i} style={{ font: '13px system-ui', margin: '4px 2px', color: '#b45309' }}>
-                    Warning: {DAY[w.day]}: {w.from} to {w.to}, about {w.walk} min walk with {w.gap} min between classes.
+                <p key={i} style={{ font: '13px var(--ccp-font)', margin: '4px 2px', color: 'var(--ccp-wait)' }}>
+                    {DAY[w.day]}, {w.from} to {w.to}: about {w.walk} min walk with only {w.gap} min between classes.
                 </p>
             ))}
         </div>

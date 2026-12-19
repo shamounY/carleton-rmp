@@ -72,5 +72,15 @@
   "host_permissions": [
     "https://www.ratemyprofessors.com/*",
     "https://central.carleton.ca/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "fonts/*.woff2"
+      ],
+      "matches": [
+        "https://central.carleton.ca/*"
+      ]
+    }
   ]
 }

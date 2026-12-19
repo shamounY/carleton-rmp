@@ -6,7 +6,7 @@ import { GridEvent, colorFor } from './WeekGrid';
 /** Turns sections into grid events (one per meeting day). `flagRange` marks meetings outside the term's usual dates. */
 export const sectionsToGridEvents = (
     sections: Section[],
-    opts: { termStart?: string; termEnd?: string; extra?: (s: Section, m: Section['meetings'][0]) => GridEvent['extra']; locked?: Set<string>; onClick?: (s: Section) => void } = {},
+    opts: { termStart?: string; termEnd?: string; extra?: (s: Section, m: Section['meetings'][0]) => GridEvent['extra']; locked?: Set<string>; onClick?: (s: Section) => void; colorOf?: (s: Section) => string } = {},
 ): { events: GridEvent[]; online: Section[] } => {
     const keys = Array.from(new Set(sections.map(courseKey)));
     const events: GridEvent[] = [];
@@ -23,11 +23,11 @@ export const sectionsToGridEvents = (
                     start: m.start,
                     end: m.end,
                     title: `${s.subject} ${s.number} ${s.section}`,
-                    subtitle: [m.type ?? s.scheduleType, `${formatClock12(m.start)} - ${formatClock12(m.end)}`].filter(Boolean).join(' · '),
+                    subtitle: [`${formatClock12(m.start)}–${formatClock12(m.end)}`, m.type ?? s.scheduleType].filter(Boolean).join(' · '),
                     location: [m.building, m.room].filter(Boolean).join(' ') || undefined,
                     locationHref: m.building && m.building !== 'Online' ? buildingLink(m.building) : undefined,
                     extra: opts.extra?.(s, m),
-                    color: colorFor(courseKey(s), keys),
+                    color: opts.colorOf?.(s) ?? colorFor(courseKey(s), keys),
                     locked: opts.locked?.has(s.crn),
                     onClick: opts.onClick ? () => opts.onClick!(s) : undefined,
                 });

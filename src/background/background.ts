@@ -131,17 +131,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 });
 
 /**
- * Opens the schedule planner in a new tab (or focuses it if it is already open).
+ * Opens the schedule planner in a new tab (or focuses it if it is already open). With `term`, the planner shows
+ * that term: a new tab gets it in its URL, an open planner is told to switch.
  */
-const openPlanner = async () => {
-    const url = chrome.runtime.getURL('planner.html');
-    const existing = await chrome.tabs.query({ url });
+const openPlanner = async (term?: string) => {
+    const base = chrome.runtime.getURL('planner.html');
+    const existing = await chrome.tabs.query({ url: `${base}*` });
     if (existing[0]?.id !== undefined) {
+        if (term) await chrome.runtime.sendMessage({ action: 'plannerShowTerm', term }).catch(() => undefined);
         await chrome.tabs.update(existing[0].id, { active: true });
         if (existing[0].windowId !== undefined) await chrome.windows.update(existing[0].windowId, { focused: true });
         return;
     }
-    await chrome.tabs.create({ url });
+    await chrome.tabs.create({ url: term ? `${base}?term=${encodeURIComponent(term)}` : base });
 };
 
 /**
@@ -204,7 +206,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
         return handleGateMessage(gate, request as GateMessage, sendResponse);
     }
     if (request.action === 'openPlanner') {
-        openPlanner().then(() => sendResponse({ ok: true }));
+        openPlanner(typeof request.term === 'string' ? request.term : undefined).then(() => sendResponse({ ok: true }));
         return true;
     }
     if (request.action === 'relay') {

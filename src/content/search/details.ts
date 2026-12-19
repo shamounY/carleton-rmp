@@ -6,6 +6,16 @@ import { getGroups, getTermCode } from './state';
 
 const memory = new Map<string, CourseDetails>();
 
+const CHEVRON = '<svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>';
+
+/** Sets the Details button's label (chevron + text) and expanded state. */
+const label = (btn: HTMLButtonElement, text: string, expanded: boolean, failed = false) => {
+    btn.innerHTML = `${CHEVRON}<span></span>`;
+    btn.querySelector('span')!.textContent = text;
+    btn.setAttribute('aria-expanded', String(expanded));
+    btn.classList.toggle('is-failed', failed);
+};
+
 const render = (d: CourseDetails): HTMLElement => {
     const box = document.createElement('div');
     box.className = 'ccp-details-cell';
@@ -39,7 +49,7 @@ export const addDetailsToggles = () => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ccp-btn';
-        btn.textContent = '▸ Details';
+        label(btn, 'Details', false);
         let row: HTMLTableRowElement | null = null;
         btn.addEventListener('click', async (ev) => {
             ev.preventDefault();
@@ -48,16 +58,16 @@ export const addDetailsToggles = () => {
                 const hide = row.dataset.ccpCollapsed !== '1';
                 row.dataset.ccpCollapsed = hide ? '1' : '0';
                 row.style.display = hide ? 'none' : '';
-                btn.textContent = hide ? '▸ Details' : '▾ Details';
+                label(btn, 'Details', !hide);
                 return;
             }
             btn.disabled = true;
-            btn.textContent = 'Loading...';
+            label(btn, 'Loading', false);
             try {
                 row = await insertDetails(group, client, link.getAttribute('href') ?? '', term);
-                btn.textContent = '▾ Details';
+                label(btn, 'Details', true);
             } catch {
-                btn.textContent = '▸ Details (failed, retry)';
+                label(btn, 'Couldn\'t load. Retry', false, true);
             } finally {
                 btn.disabled = false;
             }

@@ -23,7 +23,8 @@ export interface GridEvent {
 
 const DAY_LABEL: Record<DayCode, string> = { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri', S: 'Sat', U: 'Sun' };
 
-const PALETTE = ['#2f6fed', '#d9480f', '#2b8a3e', '#9c36b5', '#c2255c', '#0b7285', '#a16207', '#5f3dc4', '#e03131', '#087f5b'];
+/** Course colours. Kept clear of pure red, which the planner reserves for actions and locks. */
+const PALETTE = ['#3566d6', '#d3622b', '#2a8a5c', '#8a4fc4', '#c43c72', '#13808f', '#a57a12', '#5a5fd6', '#b3492f', '#4e7d2a'];
 
 /** Stable colour for a course key within a list of keys. */
 export const colorFor = (key: string, keys: string[]): string => PALETTE[Math.max(0, keys.indexOf(key)) % PALETTE.length];
@@ -69,7 +70,7 @@ export function WeekGrid({ events, dark = false, hourHeight = 72 }: Props) {
                             <div
                                 key={e.id + e.day}
                                 className={`wg-ev ${e.locked ? 'locked' : ''}`}
-                                style={{ top: top(e.start) + 1, height: Math.max(22, top(e.end) - top(e.start) - 3), background: e.color }}
+                                style={{ top: top(e.start) + 1, height: Math.max(22, top(e.end) - top(e.start) - 3), ['--ev' as string]: e.color }}
                                 role={e.onClick ? 'button' : undefined}
                                 tabIndex={e.onClick ? 0 : undefined}
                                 onClick={e.onClick}
@@ -78,7 +79,11 @@ export function WeekGrid({ events, dark = false, hourHeight = 72 }: Props) {
                             >
                                 <div className="t">
                                     <span>{e.title}</span>
-                                    {e.locked && <span className="lock" aria-label="Locked">🔒</span>}
+                                    {e.locked && (
+                                        <svg className="lock" role="img" aria-label="Locked" width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+                                            <path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h.5Zm1.75 0h3.5V5a1.75 1.75 0 0 0-3.5 0v2Z" />
+                                        </svg>
+                                    )}
                                 </div>
                                 {e.subtitle && <div className="s">{e.subtitle}</div>}
                                 {e.location && (
