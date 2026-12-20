@@ -27,8 +27,8 @@ const css = () => {
     --ccp-accent: #c8102e;
     --ccp-good: #23825f;
     --ccp-wait: #a8741c;
-    /* Middle ratings (3 to 3.9): a dark gold (3:1+ on white), kept separate from the amber used for warning text. */
-    --ccp-mid: #b08500;
+    /* Middle ratings (3 to 3.9): a clear yellow, kept separate from the amber used for warning text. Below 3:1 on white, which is fine because the score is always printed next to it. */
+    --ccp-mid: #f2c21b;
     --ccp-shadow: 0 16px 48px #1d1f271f, 0 2px 8px #1d1f270f;
     --ccp-font: ${FONT};
     --ccp-mono: ${MONO};
