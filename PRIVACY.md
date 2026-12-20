@@ -43,4 +43,4 @@ If this policy changes, the updated version will be posted here with a new "Last
 
 ## Contact
 
-For questions about this policy, open an issue at https://github.com/shamounY/carleton-rmp/issues.
+For questions about this policy, open an issue at https://github.com/shamounY/carleton-central-plus/issues.

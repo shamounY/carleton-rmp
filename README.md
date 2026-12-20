@@ -42,8 +42,8 @@ Download from the Chrome Web Store: https://chromewebstore.google.com/detail/car
 
 1. Clone this repository:
 ```bash
-git clone https://github.com/shamounY/carleton-rmp.git
-cd carleton-rmp
+git clone https://github.com/shamounY/carleton-central-plus.git
+cd carleton-central-plus
 ```
 
 2. Install dependencies:
