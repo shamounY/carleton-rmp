@@ -1,0 +1,61 @@
+name: Publish to Chrome Web Store
+
+on:
+  push:
+    tags: ['v*']        # e.g. `git tag v2.0.1 && git push origin v2.0.1`
+  workflow_dispatch:     # manual run from the Actions tab (uses manifest.json's version as-is)
+
+concurrency:
+  group: chrome-web-store-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Set extension version from tag
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          # Chrome versions are 1-4 dot-separated integers (no "-beta" etc.)
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::Tag '$TAG' is not a valid Chrome extension version (expected e.g. v2.0.1)"
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            for (const file of ["manifest.json", "package.json"]) {
+              const json = JSON.parse(fs.readFileSync(file, "utf8"));
+              json.version = process.argv[1];
+              fs.writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
+            }
+          ' "$VERSION"
+          echo "Publishing version $VERSION"
+
+      - run: npm test
+
+      - run: npm run build
+
+      - name: Zip extension
+        run: cd dist && zip -r ../extension.zip . -x '.vite/*'
+
+      - name: Upload and submit for review
+        run: npx chrome-webstore-upload-cli@3 --source extension.zip
+        env:
+          EXTENSION_ID: ${{ secrets.EXTENSION_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
