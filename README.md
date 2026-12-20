@@ -1,53 +1,48 @@
-<h2 align="center">Carleton RMP</h2>
+<h2 align="center">Carleton Central+</h2>
 
 <p align="center">
-  <img src="assets/icons/icon128.png" alt="Carleton RMP Logo" width="128" height="128">
+  <img src="assets/icons/icon128.png" alt="Carleton Central+ logo" width="128" height="128">
 </p>
 
-A Chrome extension that integrates Rate My Professors data directly into Carleton Central's course registration page. This extension provides quick access to professor ratings and reviews while browsing courses.
-
-## Screenshots
-
-<p align="center">
-  <img src="assets/screenshots/main-view.png" alt="Rating badges shown on Carleton Central" width="1000">
-  <br>
-  <em>Rating badges displayed next to professor names</em>
-</p>
-
-<p align="center">
-  <img src="assets/screenshots/tooltip-demo.png" alt="Detailed rating tooltip" width="400">
-  <br>
-  <em>Hover tooltip showing detailed professor information</em>
-</p>
-
-<p align="center">
-  <img src="assets/screenshots/popup.png" alt="popup" width="400">
-  <br>
-  <em>Popup that appears when you click the extension icon</em>
-</p>
+A Chrome extension for Carleton Central: Rate My Professors ratings, conflict flags, filters, inline course details, a schedule planner, and calendar (.ics) export. It never registers or drops courses.
 
 
 ## Features
 
-- Displays professor ratings and reviews from Rate My Professors
-- Caches professor data for improved performance (7-day cache)
-- Seamless integration with Carleton's course registration system
-- Automatic professor name matching with fuzzy search
-- Dark/Light mode support
-- Hover tooltips with detailed professor information
-- Star rating visualization
+### Schedule planner
+Open it from the popup ("Open Schedule Planner"). It opens on the term of the worksheet you're viewing.
+- Add courses, or import your registered classes for the term
+- Generates conflict-free timetables, including linked tutorials and labs
+- Ranks schedules by professor rating, days off, few gaps and short walks between classes, within an earliest-start / latest-end window
+- Open sections only, work around your registered classes, and block out times you're busy
+- Lock a section to keep it in every schedule, or exclude it (excluded sections are listed in the sidebar with an Include button)
+- Copy CRNs, export to `.ics`, or open the worksheet with the CRNs ticked (you still click Save yourself)
+
+### On Carleton Central
+- **RateMyProfessors ratings** next to each instructor in search results, with a hover card showing overall quality, number of ratings, difficulty, would-take-again, a link to the RateMyProfessors page and a search for the prof's Carleton profile
+- **Conflict flags** against your registered schedule
+- **Filter and sort bar** and **inline course details** on search results, with "+ Planner" buttons
+- **Building map links** for class locations
+- **Term view**: a colour-coded weekly grid of your registered classes with rooms and walking warnings
+- **Calendar export**: "Export to calendar (.ics)" on the Student Timetable / Detail Schedule pages, with breaks, holidays and Monday-schedule days handled (Fall 2026 and Winter 2027)
+
+### Popup
+- Turn each Central feature on or off (open Central pages pick up changes when reloaded)
+- Light/dark theme, which the rating cards follow too
+
+Professor names are matched to RateMyProfessors with fuzzy matching, and ratings are cached for 7 days. The extension never registers or drops courses.
 
 ## Installation
 
 ### For Users
 
-Download from Chrome Store: https://chromewebstore.google.com/detail/carleton-rmp/pbefhmhjgccbpifkphfhlbheeeifkplh
+Download from the Chrome Web Store: https://chromewebstore.google.com/detail/carleton-rmp/pbefhmhjgccbpifkphfhlbheeeifkplh
 
 ### For Developers
 
 1. Clone this repository:
 ```bash
-git clone https://github.com/yourusername/carleton-rmp.git
+git clone https://github.com/shamounY/carleton-rmp.git
 cd carleton-rmp
 ```
 
@@ -67,19 +62,15 @@ npm run build
 
 6. Click "Load unpacked" and select the `dist` folder
 
+Run `npm test` for the parser, solver and ICS tests (fixtures live in `tests/fixtures`).
+
 ## Usage
 
-1. **Navigate** to the Carleton Central course selection page
-2. **Search** for courses as you normally would
-3. **View ratings** - Professor names will show color-coded rating badges:
-   - 🟢 Green (4.0-5.0): Excellent ratings
-   - 🟡 Yellow (3.5-3.9): Good ratings  
-   - 🟠 Orange (2.5-3.4): Average ratings
-   - 🔴 Red (1.0-2.4): Poor ratings
-   - ⚪ Gray (N/A): No ratings available
-4. **Hover** over rating badges to see detailed information including:
-   - Overall rating and star visualization
-   - Difficulty level
-   - "Would take again" percentage
-   - Number of reviews
-   - Direct link to RateMyProfessors page
+1. **Search** for courses on Carleton Central as you normally would
+2. **Read the ratings**: each instructor gets a score with a coloured dot:
+   - 🟢 Green (4.0–5.0)
+   - 🟡 Yellow (3.0–3.9)
+   - 🔴 Red (below 3.0)
+   - "No rating" when RateMyProfessors has no match
+3. **Hover** a rating for the full card
+4. **Plan** a term: click "+ Planner" on a course, or open the planner from the popup, then lock, exclude and export until you have a timetable you like

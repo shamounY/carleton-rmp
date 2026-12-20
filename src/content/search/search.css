@@ -1,0 +1,94 @@
+/* Elements the extension adds inside Carleton's search results table. Everything is prefixed with ccp- and sets
+   its own font, so Central's page styles cannot change it and these rules cannot change Central's. Tokens come
+   from content/theme.ts. */
+
+/* Small buttons: "+ Planner" and "Details" */
+.ccp-btn {
+    display: inline-flex; align-items: center; gap: 5px; margin: 4px 0 2px; padding: 3px 9px 3px 7px;
+    border: 1px solid var(--ccp-field); border-radius: 6px; background: var(--ccp-paper); color: var(--ccp-ink);
+    font: 500 12px/1.3 var(--ccp-font); letter-spacing: 0; text-transform: none; cursor: pointer; white-space: nowrap;
+    transition: border-color .12s, background-color .12s;
+}
+.ccp-btn:hover:not([disabled]) { border-color: var(--ccp-ink); }
+.ccp-btn:focus-visible { outline: 2px solid var(--ccp-accent); outline-offset: 2px; }
+.ccp-btn[disabled] { opacity: .6; cursor: default; }
+.ccp-btn svg { flex: none; transition: transform .15s; }
+.ccp-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+.ccp-btn.is-on { background: var(--ccp-ink); border-color: var(--ccp-ink); color: var(--ccp-paper); }
+.ccp-btn.is-failed { border-color: var(--ccp-wait); color: var(--ccp-wait); }
+
+/* Conflicts with the user's schedule */
+.ccp-conflict-row td:first-child { box-shadow: inset 3px 0 0 var(--ccp-accent); }
+.ccp-conflict-note { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--ccp-accent); font: 600 12.5px/1.4 var(--ccp-font); }
+.ccp-conflict-note::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Course details panel */
+.ccp-details-cell {
+    display: grid; gap: 6px; margin: 4px 0 8px; padding: 12px 14px; max-width: 900px;
+    border: 1px solid var(--ccp-rule); border-radius: 10px; background: var(--ccp-paper); color: var(--ccp-ink);
+    font: 400 13px/1.5 var(--ccp-font);
+}
+.ccp-details-cell b { font-weight: 600; }
+.ccp-map-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.ccp-walk { color: var(--ccp-wait); font-weight: 600; }
+
+/* RateMyProfessors rating next to the instructor */
+.ccp-instructor { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
+.ccp-rating { display: block; margin-top: 4px; }
+.ccp-score {
+    display: inline-flex; align-items: stretch; overflow: hidden;
+    border: 0; border-radius: 7px; background: var(--ccp-paper); color: var(--ccp-ink);
+    font: 650 12.5px/1 var(--ccp-font); font-variant-numeric: tabular-nums; cursor: default;
+}
+.ccp-score:focus-visible { outline: 2px solid var(--ccp-accent); outline-offset: 2px; }
+/* Left colour segment: the tone is the first thing you see. */
+.ccp-score::before { content: ''; flex: none; width: 12px; background: var(--ccp-tone, var(--ccp-mute)); }
+.ccp-score > span { padding: 6px 10px 6px 8px; }
+.ccp-good { --ccp-tone: var(--ccp-good); }
+.ccp-ok { --ccp-tone: var(--ccp-mid); }
+.ccp-low { --ccp-tone: var(--ccp-accent); }
+.ccp-norating { display: block; margin-top: 4px; color: var(--ccp-mute); font: 400 12px var(--ccp-font); }
+
+.ccp-tip {
+    position: fixed; z-index: 2147483000; width: 248px; padding: 16px 16px 14px;
+    border: 1px solid var(--ccp-rule); border-radius: 12px; background: var(--ccp-paper); color: var(--ccp-ink);
+    box-shadow: var(--ccp-shadow); font: 400 13px/1.4 var(--ccp-font); text-align: left; white-space: normal;
+    visibility: hidden; opacity: 0; transform: translateX(4px); transition: opacity .14s ease-out, transform .14s ease-out, visibility 0s .14s;
+}
+/* Dark card (popup set to dark): same values as the planner's dark theme. */
+.ccp-tip.ccp-dark {
+    --ccp-paper: #16171d; --ccp-sunk: #1f2129; --ccp-ink: #ecebf2; --ccp-mute: #9a9cab; --ccp-rule: #2a2c36;
+    --ccp-accent: #f4606b; --ccp-good: #4cbb8a; --ccp-mid: #ecc440;
+    --ccp-shadow: 0 24px 80px #0009, 0 3px 14px #0005;
+    color-scheme: dark;
+}
+.ccp-tip.is-open { visibility: visible; opacity: 1; transform: none; transition: opacity .14s ease-out, transform .14s ease-out; }
+.ccp-tip-name { margin: 0 0 10px; font-weight: 600; font-size: 14px; letter-spacing: -.2px; }
+.ccp-tip-score { display: flex; align-items: baseline; gap: 6px; }
+.ccp-tip-score b { font-weight: 650; font-size: 34px; line-height: 1; letter-spacing: -1.4px; color: var(--ccp-ink); }
+.ccp-tip-score span { color: var(--ccp-mute); font-size: 14px; }
+.ccp-tip-score i { align-self: center; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; background: var(--ccp-tone); }
+.ccp-tip-sub { margin: 4px 0 14px; color: var(--ccp-mute); font-size: 12px; }
+.ccp-tip-metric { margin: 0 0 10px; }
+.ccp-tip-metric div { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12.5px; }
+.ccp-tip-metric div span:last-child { color: var(--ccp-mute); font-variant-numeric: tabular-nums; }
+.ccp-tip-bar { height: 4px; border-radius: 2px; background: var(--ccp-sunk); overflow: hidden; }
+.ccp-tip-bar span { display: block; height: 100%; border-radius: 2px; background: var(--ccp-ink); }
+.ccp-tip a {
+    display: inline-block; margin-top: 6px; color: var(--ccp-accent); font: 500 12.5px var(--ccp-font);
+    text-decoration: none;
+}
+.ccp-tip a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ccp-tip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.ccp-tip-head .ccp-tip-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ccp-tip a.ccp-tip-profile {
+    display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; margin: -1px 0 0;
+    border: 1px solid var(--ccp-rule); border-radius: 6px; background: var(--ccp-sunk); color: var(--ccp-mute);
+    transition: color .12s ease-out, border-color .12s ease-out;
+}
+.ccp-tip a.ccp-tip-profile:hover { color: var(--ccp-ink); border-color: var(--ccp-mute); text-decoration: none; }
+.ccp-tip a.ccp-tip-profile:focus-visible { outline: 2px solid var(--ccp-accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ccp-btn, .ccp-btn svg, .ccp-tip, .ccp-tip.is-open { transition: none; }
+}

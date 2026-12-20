@@ -1,197 +1,48 @@
+/* Extension popup. Same tokens as the planner (planner.css), light and dark. */
 .App {
-  text-align: center;
-  min-height: 100vh;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  --paper: #ffffff; --wash: #f6f7f9; --sunk: #eceef2; --ink: #1d1f27; --mute: #6c7080;
+  --rule: #e3e5eb; --field: #d3d6de; --accent: #c8102e; --accent-ink: #fff;
+  background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.45;
 }
-
-.App.light {
-  background-color: #ffffff;
-  color: #333333;
-}
-
 .App.dark {
-  background-color: #1a1a1a;
-  color: #ffffff;
+  --paper: #16171d; --wash: #101116; --sunk: #1f2129; --ink: #ecebf2; --mute: #9a9cab;
+  --rule: #2a2c36; --field: #3a3d4a; --accent: #f4606b; --accent-ink: #1a0a0c;
+  color-scheme: dark;
 }
+.App * { box-sizing: border-box; }
+.App :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.App-logo {
-  height: 64px;
-  width: 64px;
-  margin-bottom: 16px;
-  border-radius: 12px;
-  transition: transform 0.3s ease;
-}
+.head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.logo { width: 28px; height: 28px; border-radius: 7px; }
+.head h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.4px; }
+.head h1 span { color: var(--accent); }
 
-.App-logo:hover {
-  transform: scale(1.05);
-}
+.theme { display: flex; padding: 2px; border-radius: 8px; background: var(--sunk); }
+.theme button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--mute); cursor: pointer; }
+.theme button:hover { color: var(--ink); }
+.theme button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px #0000001f; }
 
-.App-header {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 20px;
-}
+.block { padding: 16px; border-bottom: 1px solid var(--rule); }
+.block h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; letter-spacing: -.2px; }
+.primary { width: 100%; min-height: 38px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 600; cursor: pointer; }
+.primary:hover { filter: brightness(1.08); }
+.hint { margin: 8px 0 0; color: var(--mute); font-size: 12.5px; }
 
-.App-header h1 {
-  margin-bottom: 10px;
-  font-size: 24px;
-}
+.features { list-style: none; margin: 0; padding: 0; }
+.features li + li { border-top: 1px solid var(--rule); }
+.feature { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13.5px; cursor: pointer; }
+.feature input { appearance: none; position: relative; flex: none; width: 32px; height: 18px; margin: 0; border-radius: 9px;
+  background: var(--field); cursor: pointer; transition: background-color .15s; }
+.feature input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--paper); transition: transform .15s; }
+.feature input:checked { background: var(--accent); }
+.feature input:checked::after { transform: translateX(14px); }
 
-.theme-toggle {
-  margin: 20px 0;
-}
+.applies { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 12.5px; }
+.foot { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px 14px; color: var(--mute); font-size: 12px; }
+.foot a { color: inherit; text-decoration: underline; text-decoration-color: var(--field); text-underline-offset: 2px; }
+.foot a:hover { color: var(--ink); }
 
-.theme-button {
-  background-color: transparent;
-  border: 2px solid;
-  border-color: inherit;
-  color: inherit;
-  padding: 8px 16px;
-  border-radius: 20px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: all 0.3s ease;
-}
-
-.theme-button:hover {
-  opacity: 0.8;
-}
-
-.info-section {
-  max-width: 280px;
-  margin: 20px 0;
-}
-
-.info-section p {
-  margin: 10px 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.App-link {
-  color: inherit;
-  text-decoration: none;
-  border-bottom: 1px solid;
-  padding-bottom: 2px;
-  transition: opacity 0.3s ease;
-}
-
-.App-link:hover {
-  opacity: 0.8;
-}
-
-button {
-  font-size: calc(10px + 2vmin);
-}
-
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Toggle Switch Styles */
-.toggle-switch {
-  position: relative;
-  display: inline-block;
-  width: 70px;
-  height: 35px;
-  margin: 0 10px;
-}
-
-.toggle-switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #ddd;
-  transition: .4s;
-  border-radius: 35px;
-  overflow: hidden;
-}
-
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 28px;
-  width: 28px;
-  left: 4px;
-  bottom: 3.5px;
-  background-color: white;
-  transition: .4s;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-  z-index: 2;
-}
-
-.slider .icon {
-  position: absolute;
-  font-size: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  transition: opacity 0.4s;
-  line-height: 1;
-  z-index: 1;
-}
-
-.slider .sun-icon {
-  left: 10px;
-  color: #f39c12;
-}
-
-.slider .moon-icon {
-  right: 10px;
-  color: #3498db;
-}
-
-input:checked + .slider {
-  background-color: #34495e;
-}
-
-input:checked + .slider:before {
-  transform: translateX(35px);
-}
-
-input:not(:checked) + .slider {
-  background-color: #ddd;
-}
-
-.App.dark input:checked + .slider {
-  background-color: #2c3e50;
-}
-
-.App.dark .slider {
-  background-color: #bdc3c7;
-}
-
-.toggle-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 20px 0;
-}
-
-.toggle-label {
-  font-size: 14px;
-  user-select: none;
-  cursor: pointer;
-  transition: opacity 0.3s ease;
-}
-
-.toggle-label:hover {
-  opacity: 0.8;
-}
+@media (prefers-reduced-motion: reduce) { .App * { transition: none !important; } }
