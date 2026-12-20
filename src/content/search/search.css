@@ -79,6 +79,15 @@
     text-decoration: none;
 }
 .ccp-tip a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ccp-tip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.ccp-tip-head .ccp-tip-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ccp-tip a.ccp-tip-profile {
+    display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; margin: -1px 0 0;
+    border: 1px solid var(--ccp-rule); border-radius: 6px; background: var(--ccp-sunk); color: var(--ccp-mute);
+    transition: color .12s ease-out, border-color .12s ease-out;
+}
+.ccp-tip a.ccp-tip-profile:hover { color: var(--ccp-ink); border-color: var(--ccp-mute); text-decoration: none; }
+.ccp-tip a.ccp-tip-profile:focus-visible { outline: 2px solid var(--ccp-accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
     .ccp-btn, .ccp-btn svg, .ccp-tip, .ccp-tip.is-open { transition: none; }

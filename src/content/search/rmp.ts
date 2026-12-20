@@ -49,6 +49,44 @@ const closeTips = () => document.querySelectorAll('.ccp-tip.is-open').forEach((t
 document.addEventListener('ccp-filtered', closeTips);
 window.addEventListener('scroll', closeTips, { passive: true, capture: true });
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Icon link that searches carleton.ca for the prof's faculty page. Profile URLs carry a department slug
+ * (carleton.ca/scs/people/robert-collier/) that Central doesn't expose, so a site-scoped search is the
+ * reliable route: the top hit is almost always the profile.
+ */
+const buildProfileLink = (profName: string): HTMLAnchorElement => {
+    const a = el('a', 'ccp-tip-profile');
+    a.href = `https://www.google.com/search?q=${encodeURIComponent(`"${profName}" site:carleton.ca people`)}`;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = `Find ${profName} on carleton.ca`;
+    a.setAttribute('aria-label', a.title);
+
+    // Person silhouette.
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '13');
+    svg.setAttribute('height', '13');
+    svg.setAttribute('aria-hidden', 'true');
+    const head = document.createElementNS(SVG_NS, 'circle');
+    head.setAttribute('cx', '8');
+    head.setAttribute('cy', '5');
+    head.setAttribute('r', '3');
+    const body = document.createElementNS(SVG_NS, 'path');
+    body.setAttribute('d', 'M2.5 14.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5');
+    for (const s of [head, body]) {
+        s.setAttribute('fill', 'none');
+        s.setAttribute('stroke', 'currentColor');
+        s.setAttribute('stroke-width', '1.6');
+        s.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(s);
+    }
+    a.appendChild(svg);
+    return a;
+};
+
 /** Builds the rating chip and its hover / focus card. */
 const buildRating = (profName: string, info: ProfessorRating): HTMLElement => {
     const rating = num(info.avgRating) ?? 0;
@@ -69,7 +107,9 @@ const buildRating = (profName: string, info: ProfessorRating): HTMLElement => {
     tip.classList.toggle('ccp-dark', tipIsDark());
     tip.id = id;
     tip.setAttribute('role', 'tooltip');
-    tip.appendChild(el('div', 'ccp-tip-name', profName));
+    const head = el('div', 'ccp-tip-head');
+    head.append(el('div', 'ccp-tip-name', profName), buildProfileLink(profName));
+    tip.appendChild(head);
     const score = el('div', 'ccp-tip-score');
     score.append(el('b', undefined, rating.toFixed(1)), el('span', undefined, '/ 5'), el('i'));
     tip.appendChild(score);
