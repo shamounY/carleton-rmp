@@ -61,8 +61,10 @@ function App() {
     setChanged(true);
   };
 
-  const openPlanner = () => {
-    chrome.runtime.sendMessage({ action: 'openPlanner' });
+  const openPlanner = async () => {
+    // Wait for the background to handle it before closing: if its service worker was asleep, closing the popup
+    // right away can drop the message while the worker is still waking, and no planner opens.
+    await chrome.runtime.sendMessage({ action: 'openPlanner' }).catch(() => undefined);
     window.close();
   };
 
