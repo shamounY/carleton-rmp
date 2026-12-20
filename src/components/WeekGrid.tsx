@@ -14,6 +14,9 @@ export interface GridEvent {
     /** building + room, shown as a map link when locationHref is set */
     location?: string;
     locationHref?: string;
+    /** Compact time ("1:35–2:25") and room ("LA C264"), shown on one line when the block is too short for the full lines */
+    shortTime?: string;
+    shortLocation?: string;
     /** extra lines such as room links, rating badge or warnings */
     extra?: ReactNode;
     color: string;
@@ -42,6 +45,9 @@ interface Props {
 /** Vertical breathing room above the first and below the last hour line, so edge labels are not clipped. */
 const PAD = 12;
 
+/** Block height needed for the title, subtitle and location lines at full size (padding 12 + title 16 + 2 × (line 15 + gap 2)). */
+const FULL_MIN_HEIGHT = 62;
+
 export function WeekGrid({ events, dark = false, hourHeight = 72 }: Props) {
     const weekend = events.some((e) => e.day === 'S' || e.day === 'U');
     const days = DAY_CODES.slice(0, weekend ? 7 : 5);
@@ -66,11 +72,15 @@ export function WeekGrid({ events, dark = false, hourHeight = 72 }: Props) {
                 </div>
                 {days.map((d) => (
                     <div key={d} className="wg-col">
-                        {events.filter((e) => e.day === d).map((e) => (
+                        {events.filter((e) => e.day === d).map((e) => {
+                            const height = Math.max(22, top(e.end) - top(e.start) - 3);
+                            const compact = height < FULL_MIN_HEIGHT && !!e.shortTime;
+                            const location = compact ? e.shortLocation : e.location;
+                            return (
                             <div
                                 key={e.id + e.day}
                                 className={`wg-ev ${e.locked ? 'locked' : ''}`}
-                                style={{ top: top(e.start) + 1, height: Math.max(22, top(e.end) - top(e.start) - 3), ['--ev' as string]: e.color }}
+                                style={{ top: top(e.start) + 1, height, ['--ev' as string]: e.color }}
                                 role={e.onClick ? 'button' : undefined}
                                 tabIndex={e.onClick ? 0 : undefined}
                                 onClick={e.onClick}
@@ -85,17 +95,20 @@ export function WeekGrid({ events, dark = false, hourHeight = 72 }: Props) {
                                         </svg>
                                     )}
                                 </div>
-                                {e.subtitle && <div className="s">{e.subtitle}</div>}
-                                {e.location && (
+                                {!compact && e.subtitle && <div className="s">{e.subtitle}</div>}
+                                {(compact || location) && (
                                     <div className="s">
-                                        {e.locationHref
-                                            ? <a href={e.locationHref} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{e.location}</a>
-                                            : e.location}
+                                        {compact && e.shortTime}
+                                        {compact && location && ' · '}
+                                        {location && (e.locationHref
+                                            ? <a href={e.locationHref} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{location}</a>
+                                            : location)}
                                     </div>
                                 )}
                                 {e.extra}
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 ))}
             </div>
