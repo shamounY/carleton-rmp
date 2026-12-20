@@ -24,7 +24,8 @@
     {
       "matches": [
         "https://central.carleton.ca/prod/bwysched.p_list_sections_chk*",
-        "https://central.carleton.ca/prod/bwysched.p_time_table_update*"
+        "https://central.carleton.ca/prod/bwysched.p_time_table_update*",
+        "https://central.carleton.ca/prod/bwysched.p_select_term_update*"
       ],
       "js": [
         "src/content/worksheet/index.ts"

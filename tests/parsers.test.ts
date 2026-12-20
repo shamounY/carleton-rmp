@@ -34,6 +34,10 @@ describe('parseWorksheet', () => {
         const empty = new DOMParser().parseFromString('<html><body><p>nothing</p></body></html>', 'text/html');
         expect(parseWorksheet(empty).found).toBe(false);
     });
+    it('does not mistake a search results page for a worksheet', () => {
+        // The search content script uses this to skip the filter bar on worksheet pages.
+        expect(parseWorksheet(loadFixture('search-results.html')).found).toBe(false);
+    });
     it('parses meeting-time variants', () => {
         const [a, b, c, d] = w.sections;
         expect(a.meetings.map((m) => m.days.join(''))).toEqual(['W', 'F']);

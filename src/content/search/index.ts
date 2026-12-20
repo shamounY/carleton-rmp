@@ -8,11 +8,18 @@ import { addDetailsToggles } from './details';
 import { addPlannerButtons } from './addToPlanner';
 import { ensureTheme } from '../theme';
 import { applyBuildingLinks } from '../buildingLinks';
+import { parseWorksheet } from '../../shared/carleton/parseWorksheet';
+import { runWorksheet } from '../worksheet/run';
 
 /**
  * Entry point for the course search results page. Each feature can be switched off from the popup.
  */
 const main = async () => {
+    // Central can serve the worksheet from a search URL. Its table also has 5-digit CRNs, so the search parser
+    // would treat its rows as sections and mount the filter bar; run the worksheet features instead.
+    const worksheet = parseWorksheet(document);
+    if (worksheet.found) return runWorksheet(worksheet);
+
     const settings = await getSettings();
     const term = getTermCode();
     ensureTheme();
