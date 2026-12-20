@@ -2,7 +2,7 @@
  * Typed wrapper around chrome.storage.local with an in-memory fallback so the same code
  * runs in unit tests and in pages where the chrome API is unavailable.
  *
- * Keys: settings, planner:<term>, registered:<term>, registeredAt:<term>, worksheet:<term>, details:<term>:<crn>, themePreference
+ * Keys: settings, central:terms, planner:<term>, registered:<term>, registeredAt:<term>, worksheet:<term>, details:<term>:<crn>, themePreference
  */
 import { Course, Section } from './types';
 
@@ -84,6 +84,24 @@ export const getPlanner = async (term: string): Promise<PlannerState> => ({
 });
 
 export const setPlanner = (term: string, s: PlannerState) => setValue(`planner:${term}`, s);
+
+export const CENTRAL_TERMS_KEY = 'central:terms';
+
+/** Term codes Carleton Central last offered in its term picker, with when they were seen. */
+export interface CentralTerms {
+    codes: string[];
+    at: number;
+}
+
+export const getCentralTerms = (): Promise<CentralTerms | null> => getValue<CentralTerms | null>(CENTRAL_TERMS_KEY, null);
+
+/** Remembers Central's term list. Empty lists are ignored and an unchanged list is not rewritten. */
+export const setCentralTerms = async (codes: string[], now = Date.now()): Promise<void> => {
+    if (!codes.length) return;
+    const prev = await getCentralTerms();
+    if (prev && prev.codes.join() === codes.join()) return;
+    await setValue<CentralTerms>(CENTRAL_TERMS_KEY, { codes, at: now });
+};
 
 /** Merges schedules by CRN, preferring entries whose meetings carry dates and buildings. */
 export const mergeSchedules = (existing: Section[], incoming: Section[]): Section[] => {

@@ -5,8 +5,9 @@ import { parseCourseDetails, CourseDetails } from './parseCourseDetails';
 import { FetchLike, gatedFetch } from './gatedFetch';
 import {
     BlockedError, blockedSupportId, CENTRAL_BASE, Entries, FormContext, NotLoggedInError, WSEA_INTERNAL, buildCourseSearchBody, buildTermSelectBody, formEntries,
-    looksLoggedOut, readFormContext,
+    looksLoggedOut, parseTermOptions, readFormContext,
 } from './session';
+import { setCentralTerms } from '../storage';
 
 export type { FetchLike };
 
@@ -70,11 +71,18 @@ export class CentralClient {
         return { html, doc: parseHtml(html) };
     }
 
+    /** Loads the term page, remembering the terms it offers (so the planner learns new terms at no extra cost). */
+    private async termPage(): Promise<Document> {
+        const { doc } = await this.get(`bwysched.p_select_term_s?wsea_code=${WSEA_INTERNAL}`);
+        await setCentralTerms(parseTermOptions(doc)).catch(() => undefined);
+        return doc;
+    }
+
     /** Opens the search form for a term (cached per client for SEARCH_FORM_TTL_MS, so each course costs one request). */
     private async searchForm(term: string): Promise<Entries> {
         const cached = this.searchForms.get(term);
         if (cached && this.now() - cached.at < SEARCH_FORM_TTL_MS) return cached.entries;
-        const { doc } = await this.get(`bwysched.p_select_term_s?wsea_code=${WSEA_INTERNAL}`);
+        const doc = await this.termPage();
         const termForm = doc.querySelector<HTMLFormElement>('form[action*="p_select_term_update"]');
         if (!termForm) throw new NotLoggedInError('Carleton Central term page not found');
         const button = termForm.querySelector<HTMLInputElement>('input[name="search_selected"]');
@@ -122,7 +130,7 @@ export class CentralClient {
 
     /** Reads the hidden session fields (wsea_code, session_id ...) from the term page, for the given term. */
     async termContext(term: string): Promise<FormContext> {
-        const { doc } = await this.get(`bwysched.p_select_term_s?wsea_code=${WSEA_INTERNAL}`);
+        const doc = await this.termPage();
         const ctx = readFormContext(doc);
         if (!ctx) throw new NotLoggedInError();
         return { ...ctx, term_code: term };

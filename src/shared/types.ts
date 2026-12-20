@@ -58,11 +58,6 @@ export interface Course {
     topic?: string;
 }
 
-export interface Term {
-    code: string;
-    name: string;
-}
-
 /** A calendar event derived from a section meeting (or an exam). */
 export interface ScheduleEvent {
     crn: string;
@@ -71,11 +66,6 @@ export interface ScheduleEvent {
     end: Date;
     location: string;
 }
-
-export const TERMS: Term[] = [
-    { code: '202630', name: 'Fall 2026' },
-    { code: '202710', name: 'Winter 2027' },
-];
 
 /** Stable identifier for a section's course, e.g. "COMP 2404". */
 export const courseKey = (s: { subject: string; number: string }) => `${s.subject} ${s.number}`;

@@ -6,11 +6,12 @@ import {
     DEFAULT_PREFERENCES, Preferences as Prefs, Ratings, Schedule, bestSchedules, bundlesForCourses, explainCourse, isTopicsCourse, topicsOf,
 } from '../shared/solver';
 import { EMPTY_PLANNER, PlannerState, getPlanner, getRegisteredSchedule, getValue, setPlanner, setRegisteredSchedule, setValue } from '../shared/storage';
-import { Course, Section, TERMS, courseKey, plannerKey } from '../shared/types';
+import { Course, Section, courseKey, plannerKey } from '../shared/types';
 import { colorFor } from '../components/WeekGrid';
 import { addCourseTo, addRegistered, applyRegisteredTopics, busyFromRegistered, createEchoFilter, mergeFetched } from './plannerState';
 import { RelayResponse, loadDetailSchedule, loadSections, sendRelay } from '../shared/relay';
-import { getAcademicTerm } from '../shared/academicDates';
+import { defaultTerm, getAcademicTerm, isTermCode, termName as nameOfTerm } from '../shared/academicDates';
+import { termOptions, useCentralTerms } from './terms';
 import { downloadText, sectionsToIcs } from '../shared/ics';
 
 const CENTRAL_URL = 'https://central.carleton.ca/prod/twbkwbis.P_GenMenu?name=bmenu.P_MainMnu';
@@ -43,16 +44,27 @@ const fetchRating = (prof: string): Promise<number | null> =>
 
 export function Planner() {
     const dark = useDark();
-    // Opened from a Carleton Central page (e.g. the worksheet), the planner starts on that page's term.
-    const [term, setTerm] = useState(() => {
-        const asked = new URLSearchParams(window.location.search).get('term');
-        return TERMS.some((t) => t.code === asked) ? asked! : TERMS[0].code;
-    });
+    const centralTerms = useCentralTerms();
+    // Opened from a Carleton Central page (e.g. the worksheet), the planner starts on that page's term. Otherwise it
+    // starts on the first term that has not ended, once Central's term list has been read.
+    const asked = useRef(new URLSearchParams(window.location.search).get('term'));
+    const pinned = useRef(isTermCode(asked.current));
+    const [term, setTermState] = useState(() => (isTermCode(asked.current) ? asked.current : defaultTerm(centralTerms.codes)));
+    const setTerm = (code: string) => {
+        pinned.current = true;
+        setTermState(code);
+    };
+    useEffect(() => {
+        if (centralTerms.ready && !pinned.current) {
+            pinned.current = true;
+            setTermState(defaultTerm(centralTerms.codes));
+        }
+    }, [centralTerms]);
     // An already open planner switches term when asked to show another one.
     useEffect(() => {
         if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
         const onMessage = (msg: { action?: string; term?: string }) => {
-            if (msg?.action === 'plannerShowTerm' && TERMS.some((t) => t.code === msg.term)) setTerm(msg.term!);
+            if (msg?.action === 'plannerShowTerm' && isTermCode(msg.term)) setTerm(msg.term);
         };
         chrome.runtime.onMessage.addListener(onMessage);
         return () => chrome.runtime.onMessage.removeListener(onMessage);
@@ -366,7 +378,8 @@ export function Planner() {
         const byCrn = new Map(Object.values(planner.sections).flat().map((s) => [s.crn, s]));
         return planner.excluded.map((crn) => byCrn.get(crn) ?? { crn });
     }, [planner.excluded, planner.sections]);
-    const termName = TERMS.find((t) => t.code === term)?.name ?? term;
+    const termName = nameOfTerm(term);
+    const termCodes = termOptions(centralTerms.codes, term);
 
     return (
         <div className="app">
@@ -376,7 +389,7 @@ export function Planner() {
                     <span className="org">Carleton Central+</span>
                 </div>
                 <select className="term" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Term" disabled={busy}>
-                    {TERMS.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+                    {termCodes.map((code) => <option key={code} value={code}>{nameOfTerm(code)}</option>)}
                 </select>
                 <button onClick={importMine} disabled={busy} title="Import my registered classes">
                     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8m0 0l-3-3m3 3l3-3M3 12.5v1h10v-1" /></svg>

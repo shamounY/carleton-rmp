@@ -1,6 +1,7 @@
 import { getCentralClient } from '../shared/carleton/fetchSections';
 import { resetGate } from '../shared/carleton/gatedFetch';
-import { BlockedError, NotLoggedInError, buildAddToWorksheetEntries, CENTRAL_BASE, looksLoggedOut } from '../shared/carleton/session';
+import { BlockedError, NotLoggedInError, buildAddToWorksheetEntries, CENTRAL_BASE, looksLoggedOut, parseTermOptions } from '../shared/carleton/session';
+import { setCentralTerms } from '../shared/storage';
 import { RELAY_TARGET, RelayEnvelope, RelayResponse } from '../shared/relay';
 
 /**
@@ -15,6 +16,9 @@ const client = getCentralClient();
 
 // A Central page that loaded normally means the user is logged in (again): let extension requests through.
 if (!looksLoggedOut(document.documentElement.outerHTML)) resetGate();
+
+// The course search "Select Term" page lists the terms open for searching: remember them for the planner.
+if (/bwysched\.p_select_term_s/i.test(location.pathname)) setCentralTerms(parseTermOptions(document)).catch(() => undefined);
 
 const handle = async (env: RelayEnvelope): Promise<RelayResponse> => {
     const req = env.request;

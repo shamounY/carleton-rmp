@@ -141,3 +141,11 @@ export const blockedSupportId = (html: string): string | null => {
 /** Detects Central's login / session-timeout responses. */
 export const looksLoggedOut = (html: string): boolean =>
     /Session timeout occurred/i.test(html) || (/P_WWWLogin|IDMSESSID_;/i.test(html) && html.length < 2000);
+
+/** Term codes offered by a Central term picker (`select[name="term_code"]`), e.g. on `p_select_term_s`. */
+export const parseTermOptions = (doc: ParentNode): string[] => {
+    const select = doc.querySelector<HTMLSelectElement>('select[name="term_code"]');
+    if (!select) return [];
+    const codes = Array.from(select.options).map((o) => o.value.trim()).filter((v) => /^\d{4}(10|20|30)$/.test(v));
+    return Array.from(new Set(codes)).sort();
+};
