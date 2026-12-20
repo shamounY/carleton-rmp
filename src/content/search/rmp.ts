@@ -27,6 +27,23 @@ const num = (v: unknown): number | null => {
 
 let tipCount = 0;
 
+/* The rating card follows the popup's light/dark choice (themePreference), falling back to the system setting.
+   Only the card is themed; the rest of the Central add-ons stay light. */
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+let themePreference: unknown;
+const tipIsDark = () => (themePreference === 'dark' || themePreference === 'light' ? themePreference === 'dark' : systemDark.matches);
+const applyTipTheme = () => {
+    const dark = tipIsDark();
+    document.querySelectorAll('.ccp-tip').forEach((t) => t.classList.toggle('ccp-dark', dark));
+};
+chrome.storage.local.get(['themePreference'], (r) => { themePreference = r.themePreference; applyTipTheme(); });
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !('themePreference' in changes)) return;
+    themePreference = changes.themePreference.newValue;
+    applyTipTheme();
+});
+systemDark.addEventListener('change', applyTipTheme);
+
 // Close any open rating card when filtering or sorting moves rows around under it.
 const closeTips = () => document.querySelectorAll('.ccp-tip.is-open').forEach((t) => t.classList.remove('is-open'));
 document.addEventListener('ccp-filtered', closeTips);
@@ -49,6 +66,7 @@ const buildRating = (profName: string, info: ProfessorRating): HTMLElement => {
     chip.setAttribute('aria-label', `RateMyProfessors rating ${rating.toFixed(1)} out of 5`);
 
     const tip = el('div', `ccp-tip ${tone}`);
+    tip.classList.toggle('ccp-dark', tipIsDark());
     tip.id = id;
     tip.setAttribute('role', 'tooltip');
     tip.appendChild(el('div', 'ccp-tip-name', profName));

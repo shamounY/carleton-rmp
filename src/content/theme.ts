@@ -1,6 +1,7 @@
 /**
  * Shared look for everything the extension adds to Carleton Central pages. Central has no dark mode, so these
- * additions are always light and use the same tokens as the planner's light theme.
+ * additions are light and use the same tokens as the planner's light theme. The one exception is the RMP rating card,
+ * which follows the popup's light/dark setting (see search/rmp.ts and .ccp-tip.ccp-dark in search/search.css).
  *
  * Custom properties inherit into shadow roots, and @font-face rules in the document apply inside them, so this
  * one stylesheet serves page-level additions (rating badges, buttons) and shadow-root UI (filter bar, toolbar).
