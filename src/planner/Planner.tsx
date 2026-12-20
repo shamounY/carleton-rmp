@@ -361,6 +361,11 @@ export function Planner() {
     }, [planner.courses]);
     const onLock = useCallback((s: Section) => update((prev) => ({ ...prev, locked: toggle(prev.locked, s.crn), excluded: prev.excluded.filter((c) => c !== s.crn) })), [update]);
     const onExclude = useCallback((s: Section) => update((prev) => ({ ...prev, excluded: toggle(prev.excluded, s.crn), locked: prev.locked.filter((c) => c !== s.crn) })), [update]);
+    const onInclude = useCallback((crn: string) => update((prev) => ({ ...prev, excluded: prev.excluded.filter((c) => c !== crn) })), [update]);
+    const excludedSections = useMemo(() => {
+        const byCrn = new Map(Object.values(planner.sections).flat().map((s) => [s.crn, s]));
+        return planner.excluded.map((crn) => byCrn.get(crn) ?? { crn });
+    }, [planner.excluded, planner.sections]);
     const termName = TERMS.find((t) => t.code === term)?.name ?? term;
 
     return (
@@ -393,6 +398,8 @@ export function Planner() {
                     onRemove={removeCourse}
                     onRefresh={refreshAll}
                     onResetPins={() => update((prev) => ({ ...prev, locked: [], excluded: [] }))}
+                    excluded={excludedSections}
+                    onInclude={onInclude}
                 />
                 <Preferences prefs={prefs} onPrefs={updatePrefs} planner={planner} onPlanner={update} avoidMine={avoidMine} onAvoidMine={updateAvoid} />
                 <p className="side-note">Sections are read from Carleton Central through your logged-in session. Nothing is registered or dropped from this page.</p>

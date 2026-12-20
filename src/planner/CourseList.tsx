@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Course, courseKey, plannerKey } from '../shared/types';
+import { Course, Section, courseKey, plannerKey } from '../shared/types';
 
 interface Props {
     courses: Course[];
@@ -18,6 +18,9 @@ interface Props {
     onRemove: (course: Course) => void;
     onRefresh: () => void;
     onResetPins: () => void;
+    /** Excluded sections, each with an Include button. Only a CRN is known when its course's sections are gone. */
+    excluded: (Section | { crn: string })[];
+    onInclude: (crn: string) => void;
 }
 
 /** Parses "comp 2404" / "COMP2404" into a course. */
@@ -50,7 +53,7 @@ const Cross = () => (
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
 );
 
-export function CourseList({ courses, colors, counts, reasons, topicChoices, onChooseTopics, busy, pinned, onAdd, onRemove, onRefresh, onResetPins }: Props) {
+export function CourseList({ courses, colors, counts, reasons, topicChoices, onChooseTopics, busy, pinned, onAdd, onRemove, onRefresh, onResetPins, excluded, onInclude }: Props) {
     const [text, setText] = useState('');
     const [error, setError] = useState('');
     const add = () => {
@@ -100,6 +103,32 @@ export function CourseList({ courses, colors, counts, reasons, topicChoices, onC
                         );
                     })}
                 </ul>
+            )}
+            {excluded.length > 0 && (
+                <div className="excluded">
+                    <h3 id="excluded-h">Excluded sections</h3>
+                    <ul aria-labelledby="excluded-h">
+                        {excluded.map((s) => (
+                            <li key={s.crn}>
+                                {'subject' in s ? (
+                                    <>
+                                        <span className="swatch" style={{ ['--c' as string]: colors[courseKey(s)] }} />
+                                        <div style={{ minWidth: 0 }}>
+                                            <span className="excluded-code">{s.subject} {s.number} {s.section}<span className="type">{s.scheduleType}</span></span>
+                                            <span className="excluded-sub">{s.instructor || 'Instructor TBA'} · CRN {s.crn}</span>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="swatch" />
+                                        <span className="excluded-sub">CRN {s.crn}</span>
+                                    </>
+                                )}
+                                <button className="quiet" onClick={() => onInclude(s.crn)} aria-label={`Include CRN ${s.crn}`}>Include</button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
             {(courses.length > 0 || pinned > 0) && (
                 <div className="course-tools">
