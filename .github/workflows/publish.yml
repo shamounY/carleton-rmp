@@ -52,8 +52,8 @@ jobs:
       - name: Zip extension
         run: cd dist && zip -r ../extension.zip . -x '.vite/*'
 
-      - name: Upload and submit for review
-        run: npx chrome-webstore-upload-cli@3 --source extension.zip
+      - name: Upload draft (submit for review in the Developer Dashboard)
+        run: npx chrome-webstore-upload-cli@3 upload --source extension.zip
         env:
           EXTENSION_ID: ${{ secrets.EXTENSION_ID }}
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
