@@ -58,7 +58,7 @@
 /* Dark card (popup set to dark): same values as the planner's dark theme. */
 .ccp-tip.ccp-dark {
     --ccp-paper: #16171d; --ccp-sunk: #1f2129; --ccp-ink: #ecebf2; --ccp-mute: #9a9cab; --ccp-rule: #2a2c36;
-    --ccp-accent: #f4606b; --ccp-good: #6cc5a3; --ccp-mid: #ecc440;
+    --ccp-accent: #f4606b; --ccp-good: #4cbb8a; --ccp-mid: #ecc440;
     --ccp-shadow: 0 24px 80px #0009, 0 3px 14px #0005;
     color-scheme: dark;
 }
